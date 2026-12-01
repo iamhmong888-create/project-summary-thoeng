@@ -171,6 +171,36 @@ function ask(msg, ok='ยืนยัน', danger=true){
     document.body.appendChild(m);
   });
 }
+/* เลือกโครงการเดิมเพื่อนำแบบประเมินความพึงพอใจมาใช้ (ให้ทุกโครงการประเมินด้วยเกณฑ์เดียวกัน) */
+async function pickSurveySource(exceptId){
+  let list=[]; try{ list=(await S.store.listProjects()).filter(p=>p.id!==exceptId && (p.items||[]).some(i=>i.t==='q')); }catch(e){ toast('โหลดรายชื่อโครงการไม่สำเร็จ'); return null; }
+  if(!list.length){ toast('ยังไม่มีโครงการเดิมที่มีแบบประเมิน'); return null; }
+  return new Promise(res=>{
+    const m=document.createElement('div'); m.className='modal';
+    m.innerHTML=`<div class="box" style="max-width:640px;max-height:88vh;display:flex;flex-direction:column">
+      <h2 style="margin:0 0 8px">📋 เลือกแบบประเมินจากโครงการเดิม</h2>
+      <input type="text" id="pkQ" placeholder="🔍 ค้นหาชื่อโครงการ / ปีงบประมาณ" style="margin-bottom:8px">
+      <div id="pkL" style="overflow:auto;flex:1;min-height:120px;border:1px solid #dfe8e3;border-radius:10px"></div>
+      <div id="pkP" style="display:none;overflow:auto;flex:1;min-height:120px;border:1px solid #dfe8e3;border-radius:10px;padding:10px 12px"></div>
+      <div class="row end" style="margin-top:10px"><button class="btn ghost" id="pkBack" style="display:none">← เลือกโครงการอื่น</button><span class="spacer"></span><button class="btn ghost" id="pkX">ยกเลิก</button><button class="btn" id="pkOk" style="display:none">✔ ใช้ชุดคำถามนี้</button></div></div>`;
+    document.body.appendChild(m);
+    let cur=null; const close=v=>{ m.remove(); res(v); };
+    const nq=p=>(p.items||[]).filter(i=>i.t==='q').length;
+    const draw=()=>{ const q=$('#pkQ',m).value.trim().toLowerCase();
+      const rows=list.filter(p=>!q||((p.name||'')+' '+(p.fiscalYear||'')).toLowerCase().includes(q));
+      $('#pkL',m).innerHTML=rows.length?rows.map((p,i)=>`<div class="pkrow" data-i="${list.indexOf(p)}" style="padding:10px 12px;cursor:pointer;border-bottom:1px solid #eef3f0;${i%2?'background:#eaf5ef':''}">
+        <b>${esc(p.name||'(ไม่มีชื่อ)')}</b><div class="muted small">ปีงบประมาณ ${esc(p.fiscalYear||'-')} · ${nq(p)} ข้อ${p.ownerName?' · '+esc(p.ownerName):''}</div></div>`).join(''):'<p class="muted" style="padding:12px">ไม่พบโครงการ</p>'; };
+    const show=p=>{ cur=p; let n=0;
+      $('#pkP',m).innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc(p.name||'')}</div>`+(p.items||[]).map(it=>it.t==='h'?`<div style="font-weight:700;color:#1d6b4a;margin:10px 0 4px">${esc(it.text)}</div>`:`<div style="padding:2px 0">${++n}. ${esc(it.text)}</div>`).join('');
+      ['#pkL','#pkQ'].forEach(s=>$(s,m).style.display='none'); ['#pkP','#pkBack','#pkOk'].forEach(s=>$(s,m).style.display=''); };
+    $('#pkQ',m).oninput=draw;
+    $('#pkL',m).onclick=e=>{ const r=e.target.closest('.pkrow'); if(r) show(list[+r.dataset.i]); };
+    $('#pkBack',m).onclick=()=>{ ['#pkP','#pkBack','#pkOk'].forEach(s=>$(s,m).style.display='none'); ['#pkL','#pkQ'].forEach(s=>$(s,m).style.display=''); };
+    $('#pkOk',m).onclick=()=>close(cur);
+    $('#pkX',m).onclick=()=>close(null);
+    draw(); $('#pkQ',m).focus();
+  });
+}
 function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('โหลดไม่สำเร็จ: '+src)); document.head.appendChild(s); }); }
 async function download(blob, name){
   try{
@@ -1478,13 +1508,22 @@ async function renderEdit(id){
       ${hasResp?'<div class="note">โครงการนี้มีผู้ตอบแบบประเมินแล้ว การเพิ่ม ลบ หรือสลับลำดับข้อคำถามจะทำให้คะแนนเดิมไม่ตรงข้อ ควรแก้แค่ถ้อยคำเท่านั้น</div>':''}
       <label>ข้อคำถาม <span class="hint">(บรรทัดละ 1 ข้อ · ขึ้นต้นด้วย # เพื่อตั้งชื่อด้าน)</span></label>
       <textarea name="items" rows="14" style="font-size:15px">${esc(itemsToText(p.items))}</textarea>
-      <div class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" id="resetItems">ใช้ชุดคำถามมาตรฐาน</button></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="copyItems">📋 ใช้แบบประเมินจากโครงการเดิม</button><button type="button" class="btn ghost sm" id="resetItems">ใช้ชุดคำถามมาตรฐาน</button></div>
+      <div id="copyNote" class="muted small" style="margin-top:4px"></div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="surveyOpen" ${p.surveyOpen!==false?'checked':''}> เปิดรับแบบประเมิน</label>
     </fieldset>
     <p class="muted small">แบบทดสอบก่อนเรียน-หลังเรียน ตั้งค่าได้ที่หน้าโครงการหลังบันทึก</p>
     <div class="row end"><a class="btn ghost" href="${id?'#p-'+esc(id):'#home'}">ยกเลิก</a><button class="btn" id="saveBtn">บันทึกโครงการ</button></div>
     </form>`;
-  $('#resetItems').onclick=()=>{ $('[name=items]').value=DEFAULT_ITEMS; };
+  $('#resetItems').onclick=()=>{ $('[name=items]').value=DEFAULT_ITEMS; $('#copyNote').textContent=''; };
+  $('#copyItems').onclick=async()=>{
+    const src=await pickSurveySource(id);
+    if(!src) return;
+    if(hasResp && !(await ask('โครงการนี้มีผู้ตอบแบบประเมินแล้ว การเปลี่ยนชุดคำถามจะทำให้คะแนนเดิมไม่ตรงข้อ ต้องการเปลี่ยนหรือไม่','เปลี่ยนชุดคำถาม'))) return;
+    $('[name=items]').value=itemsToText(src.items);
+    $('#copyNote').innerHTML=`✅ ใช้แบบประเมินจาก <b>${esc(src.name||'')}</b> (ปีงบประมาณ ${esc(src.fiscalYear||'-')}) แล้ว · แก้ไขเพิ่มเติมได้ก่อนกดบันทึก`;
+    toast('นำข้อคำถามมาใช้แล้ว');
+  };
   if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); $('#fySel').innerHTML=fyOptions(years,y); } };
   $('#pf').onsubmit=async e=>{
     e.preventDefault(); const f=e.target; const fd=new FormData(f);
