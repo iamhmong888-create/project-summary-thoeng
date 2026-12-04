@@ -233,3 +233,56 @@ select[name=room] option:nth-child(even){background:#eaf5ef}
 select[name=room] option:checked{background:#1f6f5c;color:#fff}
 #pvR select option{background:#fff}
 #pvR select option:nth-child(even){background:#eaf5ef}
+
+/* ---------- เขียนโครงการ (แบบ กผ-04) ---------- */
+.wstart{border:2px solid #1d6b4a33}
+.wpick{border:1px solid #dfe8e3;border-radius:10px;margin:10px 0;background:#fbfdfc}
+.wpick summary{cursor:pointer;padding:10px 12px;font-weight:700}
+.wpick .pill.off{background:#f3e3e3;color:#8a3a3a}
+.wpl{max-height:420px;overflow:auto;padding:0 12px 12px}
+.wpg{font-weight:700;color:#1d6b4a;margin:12px 0 4px}
+.wps{font-weight:600;margin:8px 0 2px 10px}
+.wpi{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px 0 4px 18px;font-size:15px;line-height:1.45}
+.wpi input{margin-top:4px;flex:none}
+table.wedt td{vertical-align:top;padding:4px}
+table.wedt input,table.wedt textarea,table.wedt select{width:100%;font-size:14px;padding:5px 6px;margin:0}
+table.wedt tr.wexc td{background:#fff6e5}
+/* หน้ากระดาษ */
+.paper.pg.wpage{font-size:15.5px;line-height:1.5}
+.wpage .wfno{text-align:right;margin-bottom:6px}
+.wpage .wfno span{border:1px dashed #000;padding:1px 14px;font-size:13px}
+.wpage .wc{text-align:center}
+.wpage .wbar{font-weight:700;padding:2px 6px;margin:6px 0 4px}
+.wpage .wbar.gray{background:#d9d9d9;font-size:16.5px}
+.wpage .wbar.green{background:#e2efda}
+.wpage .wbar.peach{background:#fbe4d5}
+.wpage .wnote{font-weight:400;font-style:italic;color:#c00000;font-size:13px}
+.wpage .wbox{border:1px solid #000;padding:4px 10px;margin:8px 0 6px}
+.wpage .wbr{display:flex;gap:4px;align-items:flex-end}
+.wpage .wbr .wl{font-weight:700;white-space:nowrap}
+.wpage .wbr .wv{flex:1;border-bottom:1px dotted #000;min-width:40px;padding:0 4px}
+.wpage .wradio div{display:flex;align-items:center;gap:6px;margin-left:4px}
+.wpage .wrd{display:inline-flex;width:17px;height:17px;border:1.5px solid #000;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.wpage .wsq{font-weight:700;margin-top:6px}
+.wpage .wln{margin:0}
+.wpage .wh{font-weight:700;margin-top:6px}
+.wpage .wp_{text-indent:2.5em;margin:0}
+.wpage table.wt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed;word-wrap:break-word}
+.wpage table.wt th,.wpage table.wt td{border:1px solid #000;padding:2px 5px;vertical-align:top}
+.wpage table.wt th{background:#d9d9d9;text-align:center;vertical-align:middle;font-weight:700}
+.wpage .wmoney{margin:2px 0}
+.wpage .wmr{display:grid;grid-template-columns:1fr 24px 130px;padding-left:2.2em}
+.wpage .wmr span:nth-child(2){text-align:center}
+.wpage .wmr span:nth-child(3){text-align:right}
+.wpage .wmr.tot{font-weight:700;padding-left:4.5em}
+.wpage .wsign{margin:8px 0 0 30%;text-align:center;white-space:nowrap}
+.wpage .wsign.l{margin-left:4%;text-align:left}
+.wpage .wmh{position:relative;height:62px;margin-bottom:10px}
+.wpage .wmh img{position:absolute;left:0;top:0;height:57px}
+.wpage .wmh div{text-align:center;font-size:29px;font-weight:700;line-height:62px}
+.wpage .wmrow{display:flex;align-items:flex-end;gap:4px;margin:4px 0}
+.wpage .wmrow .wml{font-weight:700;font-size:18px;white-space:nowrap}
+.wpage .wmrow .wmv{flex:1;border-bottom:1px dotted #000;padding:0 6px}
+.wpage .wmrow.plain .wml{font-size:15.5px}
+.wpage .wmrow.plain .wmv{border:0}
+.wpage .wmp{text-indent:2.5cm;margin-top:6px}

@@ -5,7 +5,7 @@
    ===================================================================== */
 const PAGE_MODE = window.APP_MODE || 'learner';
 let MODE = PAGE_MODE;
-const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf'];
+const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf','write','wpdf'];
 const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
 const DOCX_URL = 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js';
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -381,6 +381,11 @@ class LocalStore{
   async saveYears(list){ this.mem.years=list; this.persist(); }
   async saveClasses(list){ this.mem.classes=list; this.persist(); }
   async saveSettings(s){ this.mem.settings=s; this.persist(); }
+  // โครงการที่เขียน (แบบ กผ-04)
+  async listProposals(){ this.reloadMem(); return Object.values(this.mem.proposals||{}).map(x=>({...x})); }
+  async getProposal(id){ this.reloadMem(); const p=(this.mem.proposals||{})[id]; return p?JSON.parse(JSON.stringify(p)):null; }
+  async saveProposal(p){ const id=p.id||uid(); const now=Date.now(); (this.mem.proposals ||= {})[id]={...JSON.parse(JSON.stringify(p)),id,createdAt:p.createdAt||now,updatedAt:now}; this.persist(); return id; }
+  async deleteProposal(id){ delete (this.mem.proposals||{})[id]; this.persist(); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -600,6 +605,12 @@ class FireStore{
     await this.r.del('projects/'+id);
     await this.r.del('surveys/'+id);
   }
+  // โครงการที่เขียน (แบบ กผ-04)
+  async listProposals(){ return (await this.cached('proposals',60000,()=>this.r.list('proposals'))).map(x=>({...x})); }
+  async getProposal(id){ const p=await this.r.get('proposals/'+id); return p?JSON.parse(JSON.stringify(p)):null; }
+  async saveProposal(p){ const {id,...data}=JSON.parse(JSON.stringify(p)); data.updatedAt=Date.now(); if(!data.createdAt) data.createdAt=data.updatedAt;
+    const pid=id||newId(); await this.r.set('proposals/'+pid, data); return pid; }
+  async deleteProposal(id){ await this.r.del('proposals/'+id); }
   async getPublic(id){ return this.r.get('surveys/'+id, null); }
   async listPublic(){ return (await this.r.query('surveys',['active','EQUAL',true],null)).sort(byNewest); }
   /* อัปเดตอัตโนมัติ: ตรวจจำนวนคำตอบทุก 6 วินาที (ใช้โควตาน้อยมาก) */
@@ -856,7 +867,7 @@ function drawHeader(){
     <nav>${S.user?`<span class="who">👤 ${esc(S.user.name)}${isAdmin()?' (ผู้ดูแล)':''}</span><a href="#password">🔑 เปลี่ยนรหัสผ่าน</a><button id="logoutBtn">ออกจากระบบ</button>`:''}
       ${!S.firebase?'<span class="badge">โหมดทดลอง</span>':''}</nav>`;
   if(S.user){
-    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a><a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
+    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
     mb.style.display=''; markMenu();
   }
   if($('#logoutBtn')) $('#logoutBtn').onclick=async()=>{ await S.store.logout(); S.user=null; drawHeader(); location.hash='login'; route(); };
@@ -864,14 +875,14 @@ function drawHeader(){
 
 function markMenu(){
   const v=(location.hash.slice(1).split('-')[0])||'home';
-  const map={p:'home',edit:'home',r:'home',test:'home',sumpdf:'summary'};
+  const map={p:'home',edit:'home',r:'home',test:'home',sumpdf:'summary',wpdf:'write'};
   $$('#menubar a').forEach(a=>a.classList.toggle('on', a.dataset.v===(map[v]||v)));
 }
 async function route(){
   const h=decodeURIComponent(location.hash.slice(1));
   markMenu();
   const i=h.indexOf('-'); const view=i<0?h:h.slice(0,i); const id=i<0?'':h.slice(i+1);
-  if(S.unsub){ try{ S.unsub(); }catch(e){} S.unsub=null; } S.watchPid=null;
+  if(S.unsub){ try{ S.unsub(); }catch(e){} S.unsub=null; } S.watchPid=null; window.onbeforeunload=null;
   window.scrollTo(0,0);
   const want = PAGE_MODE==='admin' || ADMIN_VIEWS.includes(view) ? 'admin' : (['pre','post','sat'].includes(view) && MODE==='admin' ? 'admin' : 'learner');
   if(want!==MODE){ MODE=want; if(MODE==='admin' && !S.user){ S.user=await S.store.currentUser(); if(S.user) S.settings=await S.store.getSettings(); } drawHeader(); }
@@ -896,6 +907,8 @@ async function route(){
     if(view==='find') return await renderFind();
     if(view==='summary') return await renderSummary();
     if(view==='sumpdf') return await renderSummaryPdf(id);
+    if(view==='write' && typeof renderWriter==='function') return await renderWriter(id);
+    if(view==='wpdf' && typeof renderWriterPdf==='function') return await renderWriterPdf(id);
     return await renderHome();
   }catch(e){
     console.error(e);
@@ -1457,7 +1470,9 @@ async function renderEdit(id){
   let hasResp=false;
   if(p){ hasResp=(await S.store.listResponses(id)).length>0; }
   const years=yearList(await S.store.getYears(), await S.store.listProjects());
-  p = p || { fiscalYear:S.fy||(years.includes(String(currentFY()))?String(currentFY()):years[0]), items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
+  const pre=S.prefill; S.prefill=null;
+  p = p || pre && {...pre, items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
+    owner:S.user.email, ownerName:S.user.name, test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60}} || { fiscalYear:S.fy||(years.includes(String(currentFY()))?String(currentFY()):years[0]), items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
     responsible:[S.user.prefix,S.user.name,' ',S.user.surname].join('').trim(), responsiblePos:S.user.position||'',
     owner:S.user.email, ownerName:S.user.name, test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60} };
   const v=k=>esc(p[k]??'');

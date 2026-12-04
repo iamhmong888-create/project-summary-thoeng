@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- สิทธิ์ผู้ใช้ ----------
+    // รายชื่อบุคลากรอยู่ที่ meta/staff  →  members: { <email>: {name, role, ...} }
+    function staffPath() { return /databases/$(database)/documents/meta/staff; }
+    function members()   { return get(staffPath()).data.members; }
+    // บัญชีที่ผูกอีเมลจริงแล้ว: aliases/<อีเมลจริง> → key (อีเมลภายในที่ใช้ในรายชื่อบุคลากร)
+    function aliasPath() { return /databases/$(database)/documents/aliases/$(request.auth.token.email); }
+    function hasAlias()  { return exists(aliasPath()) && get(aliasPath()).data.key in members(); }
+    function myKey()     { return request.auth.token.email in members() ? request.auth.token.email : get(aliasPath()).data.key; }
+    function isStaff()   { return request.auth != null && exists(staffPath())
+                                  && (request.auth.token.email in members() || hasAlias()); }
+    function isAdmin()   { return isStaff() && members()[myKey()].role == 'admin'; }
+    function pub(pid)    { return get(/databases/$(database)/documents/surveys/$(pid)).data; }
+    // ผู้เรียนส่งได้ไม่เกิน 3 วันหลังวันจัดกิจกรรม (closeAt เป็นมิลลิวินาที; ถ้าไม่มีวันที่จะไม่ปิดอัตโนมัติ)
+    function notExpired(pid) { return !('closeAt' in pub(pid)) || pub(pid).closeAt == null || request.time.toMillis() < pub(pid).closeAt; }
+
+    match /meta/staff {
+      allow read: if isStaff();
+      // ตั้งค่าครั้งแรก: ผู้สร้างต้องอยู่ในรายชื่อและเป็นผู้ดูแลระบบ
+      allow create: if request.auth != null
+        && request.resource.data.members[request.auth.token.email].role == 'admin';
+      allow update, delete: if isAdmin();
+    }
+
+    // รายการห้องเรียน/ครูประจำกลุ่ม — ผู้เรียนอ่านได้ (ใช้เป็นตัวเลือก) แอดมินแก้ไขได้
+    match /meta/classes {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // รายการปีงบประมาณ — ครูและแอดมินเพิ่มได้
+    match /meta/years {
+      allow read, write: if isStaff();
+    }
+
+    // ---------- กู้รหัสผ่านทางอีเมล ----------
+    // logins/<key> → {email}: ใช้หาอีเมลจากชื่อตอนเข้าสู่ระบบ/ลืมรหัสผ่าน (อ่านทีละรายการได้ แต่ดูทั้งหมดไม่ได้)
+    match /logins/{key} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isStaff() && myKey() == key;
+    }
+    match /aliases/{em} {
+      allow get: if request.auth != null && request.auth.token.email == em;
+      allow create: if isStaff() && request.resource.data.key == myKey();
+      allow update, delete: if isStaff() && resource.data.key == myKey();
+    }
+
+    // ---------- ตั้งค่าหน่วยงาน ----------
+    match /settings/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // ---------- ข้อมูลสาธารณะสำหรับหน้าผู้เรียน (ไม่มีข้อมูลส่วนตัว) ----------
+    match /surveys/{pid} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // ---------- โครงการที่เขียน (แบบ กผ-04 เมนูเขียนโครงการ) — เฉพาะครูและแอดมิน ----------
+    match /proposals/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // ---------- ข้อมูลโครงการ ----------
+    match /projects/{pid} {
+      allow read, write: if isStaff();
+
+      match /photos/{phid} {
+        allow read, write: if isStaff();
+      }
+
+      // แบบประเมินความพึงพอใจ: ผู้เรียนส่งได้เมื่อเปิดรับ
+      match /responses/{rid} {
+        allow read, delete: if isStaff();
+        allow create: if (isStaff() || (pub(pid).sat.open == true && notExpired(pid)))
+          && request.resource.data.keys().hasOnly(['name','gender','age','level','room','occ','scores','comment','at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 150
+          && request.resource.data.scores is list && request.resource.data.scores.size() <= 60
+          && request.resource.data.comment is string && request.resource.data.comment.size() <= 2000;
+      }
+
+      // แบบทดสอบก่อน-หลังเรียน: ผู้เรียนส่งได้เมื่อเปิดรับแบบทดสอบนั้น
+      match /tests/{rid} {
+        allow read, delete: if isStaff();
+        allow create: if request.resource.data.kind in ['pre','post']
+          && (isStaff() || (pub(pid).test[request.resource.data.kind + 'Open'] == true && notExpired(pid)))
+          && request.resource.data.keys().hasOnly(['kind','name','sid','level','room','answers','at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 150
+          && request.resource.data.answers is list && request.resource.data.answers.size() <= 200;
+      }
+    }
+  }
+}
