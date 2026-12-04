@@ -479,12 +479,14 @@ function wrDoc(P){
   B.push({k:'h',t:'7. เครือข่าย (ถ้ามี)'}); B.push({k:'lines',items:wrLinesOf(P.network).length?wrLinesOf(P.network).map((t,i)=>({lv:2,t:`${i+1}) ${t}`})):[{lv:2,t:'-'}]});
   B.push({k:'h',t:'8. โครงการที่เกี่ยวข้อง (ถ้ามี)'}); B.push({k:'lines',items:dash(P.related).map(x=>({...x,lv:2}))});
   B.push({k:'h',t:'9. การติดตามและประเมินผลโครงการ (วิธีการ/เครื่องมือ)'}); B.push({k:'lines',items:wrLinesOf(P.monitor).map((t,i)=>({lv:2,t:`${i+1}) ${t}`}))});
-  B.push({k:'h',t:'10. การวิเคราะห์ความเสี่ยงของโครงการ'});
-  B.push({k:'tbl',widths:[45,55],head:[[{t:'ความเสี่ยง'},{t:'การบริหารความเสี่ยง'}]],rows:(P.risks||[]).filter(r=>r[0]||r[1]).map(r=>[r[0],r[1]])});
+  const G=[];  // ข้อ 10 + ผู้ลงนามทั้ง 3 ต้องอยู่หน้าเดียวกัน
+  G.push({k:'h',t:'10. การวิเคราะห์ความเสี่ยงของโครงการ'});
+  G.push({k:'tbl',widths:[45,55],head:[[{t:'ความเสี่ยง'},{t:'การบริหารความเสี่ยง'}]],rows:(P.risks||[]).filter(r=>r[0]||r[1]).map(r=>[r[0],r[1]])});
   const sg=(name,pos,role)=>({k:'sign',role,name,pos:pos||''});
-  B.push({k:'gap',n:1}); B.push(sg(P.resp,P.respPos,'ผู้เสนอโครงการ'));
-  B.push({k:'gap',n:1}); B.push(sg(P.agreeName,P.agreePos,'ผู้เห็นชอบโครงการ'));
-  B.push({k:'gap',n:1}); B.push(sg(P.apprName,P.apprPos,'ผู้อนุมัติโครงการ'));
+  G.push({k:'gap',n:1}); G.push(sg(P.resp,P.respPos,'ผู้เสนอโครงการ'));
+  G.push({k:'gap',n:1}); G.push(sg(P.agreeName,P.agreePos,'ผู้เห็นชอบโครงการ'));
+  G.push({k:'gap',n:1}); G.push(sg(P.apprName,P.apprPos,'ผู้อนุมัติโครงการ'));
+  B.push({k:'group',blocks:G});
 
   // ประมาณการค่าใช้จ่าย (ไม่รวมค่าป้ายและค่าวัสดุ)
   const E=[];
@@ -558,7 +560,17 @@ function wrPaginate(sections){
       const c=document.createElement('div'); c.className='pgc'; c.style.height=(H-m.t-m.b)+'px'; pg.appendChild(c); host.appendChild(pg); pages.push({el:pg,land:!!sec.land}); cur=c; };
     const over=()=>cur.scrollHeight>cur.clientHeight+1;
     newPage();
-    for(const b of sec.blocks){
+    const place=b=>{
+      if(b.k==='group'){
+        const g=document.createElement('div'); g.className='wgroup'; g.innerHTML=b.blocks.map(wrBlockHTML).join('');
+        cur.appendChild(g); if(!over()) return;
+        cur.removeChild(g);
+        if(cur.children.length){ newPage(); cur.appendChild(g); if(!over()) return; cur.removeChild(g); }
+        b.blocks.forEach(place); return;
+      }
+      flow(b);
+    };
+    const flow=b=>{
       if(b.pb && cur.children.length) newPage();
       const t=document.createElement('div'); t.innerHTML=wrBlockHTML(b);
       for(const el of [...t.children]){
@@ -578,7 +590,8 @@ function wrPaginate(sections){
           if(carry.length===cur.children.length) carry.length=0;
           newPage(); carry.forEach(c=>cur.appendChild(c)); cur.appendChild(el); }
       }
-    }
+    };
+    sec.blocks.forEach(place);
   }
   return {host,pages};
 }
@@ -614,10 +627,12 @@ async function wrDocx(P, filename){
   const out=secs.map(sec=>{
     const pw=sec.land?16838:11906, ph=sec.land?11906:16838, m=sec.m, cwid=pw-tw(m.l/CM)-tw(m.r/CM);
     const ch=[];
-    const para=(runs,o={})=>new D.Paragraph({children:runs,alignment:o.al,keepNext:o.kn,keepLines:true,pageBreakBefore:o.pb,
+    let FK=false;
+    const para=(runs,o={})=>new D.Paragraph({children:runs,alignment:o.al,keepNext:!!(o.kn||FK),keepLines:true,pageBreakBefore:o.pb,
       indent:{left:o.left||0,firstLine:o.first,hanging:o.hang},spacing:{before:o.before||0,after:o.after||0},shading:o.fill?{type:D.ShadingType.CLEAR,color:'auto',fill:o.fill}:undefined,tabStops:o.tabs});
-    for(const b of sec.blocks){
+    const emit=b=>{
       switch(b.k){
+        case 'group': FK=true; b.blocks.forEach(emit); FK=false; break;
         case 'formno': ch.push(para([R(b.t,{sz:26})],{al:D.AlignmentType.RIGHT})); break;
         case 'c': ch.push(para([R(b.t,{b:b.b,sz:b.sz?b.sz*2+2:32})],{al:D.AlignmentType.CENTER})); break;
         case 'bar': { const runs=[R(b.t,{b:1})]; if(b.v) runs.push(R(' '+b.v,{b:1}));
@@ -663,7 +678,8 @@ async function wrDocx(P, filename){
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},children:[para([R('')])]})]})]})); break;
         case 'mrow': ch.push(para(b.parts.flatMap(([l,v],i)=>[R((i?'     ':'')+l+'  ',{b:1,sz:b.plain?32:36}),R(v)]),{before:60})); break;
       }
-    }
+    };
+    sec.blocks.forEach(emit);
     return {properties:{page:{size:{width:11906,height:16838,orientation:sec.land?D.PageOrientation.LANDSCAPE:D.PageOrientation.PORTRAIT},
       margin:{top:tw(m.t/CM),bottom:tw(m.b/CM),left:tw(m.l/CM),right:tw(m.r/CM)}}},children:ch};
   });
