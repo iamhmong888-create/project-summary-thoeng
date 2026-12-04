@@ -550,6 +550,38 @@ function wrBlockHTML(b){
   return '';
 }
 
+/* ---------- กระจายบรรทัดแบบไทย (Thai Distributed) ให้ชิดกั้นหลัง ---------- */
+/* หาตำแหน่งตัดบรรทัดจริงของเบราว์เซอร์ แล้วเพิ่มระยะห่างตัวอักษรของแต่ละบรรทัด (ยกเว้นบรรทัดสุดท้าย) ให้ยาวเต็มกั้นหลัง */
+function wrJustify(el){
+  if(el.dataset.j || !window.Intl?.Segmenter) return; el.dataset.j='1';
+  if(el.childNodes.length!==1 || el.firstChild.nodeType!==3) return;
+  const node=el.firstChild, text=node.data; if(text.length<20) return;
+  const cs=getComputedStyle(el), lh=parseFloat(cs.lineHeight)||20, indent=parseFloat(cs.textIndent)||0;
+  const seg=new Intl.Segmenter('th',{granularity:'grapheme'});
+  const rg=document.createRange(); const starts=[]; let lastTop=null;
+  for(const g of seg.segment(text)){
+    if(!g.segment.trim()) continue;
+    rg.setStart(node,g.index); rg.setEnd(node,g.index+g.segment.length);
+    const r=rg.getClientRects()[0]; if(!r) continue;
+    if(lastTop===null || r.top>lastTop+lh/2){ starts.push(g.index); lastTop=r.top; }
+  }
+  if(starts.length<2) return;
+  const lines=starts.map((st,i)=>text.slice(st, starts[i+1]??text.length).trim());
+  const avail=el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  el.textContent=''; el.style.textIndent='0';
+  lines.forEach((t,i)=>{
+    const d=document.createElement('div'); d.style.whiteSpace='nowrap'; if(i===0&&indent) d.style.paddingLeft=indent+'px';
+    const sp=document.createElement('span'); sp.textContent=t; d.appendChild(sp); el.appendChild(d);
+    if(i===lines.length-1) return;
+    const want=avail-(i===0?indent:0), w=sp.getBoundingClientRect().width, n=[...seg.segment(t)].length;
+    if(w>=want || n<2) return;
+    let ls=(want-w)/n; if(ls>6) return;
+    sp.style.letterSpacing=ls+'px';
+    const w2=sp.getBoundingClientRect().width; if(w2>w) { ls=ls*(want-w)/(w2-w); sp.style.letterSpacing=ls+'px'; }
+  });
+}
+const WR_JUST='.wp_,.wmp,.wln';
+
 /* ---------- จัดหน้า (ผสมแนวตั้ง/แนวนอน) ---------- */
 function wrPaginate(sections){
   const host=document.createElement('div'); host.className='pdfhost'; document.body.appendChild(host);
@@ -563,7 +595,7 @@ function wrPaginate(sections){
     const place=b=>{
       if(b.k==='group'){
         const g=document.createElement('div'); g.className='wgroup'; g.innerHTML=b.blocks.map(wrBlockHTML).join('');
-        cur.appendChild(g); if(!over()) return;
+        cur.appendChild(g); g.querySelectorAll(WR_JUST).forEach(wrJustify); if(!over()) return;
         cur.removeChild(g);
         if(cur.children.length){ newPage(); cur.appendChild(g); if(!over()) return; cur.removeChild(g); }
         b.blocks.forEach(place); return;
@@ -584,7 +616,7 @@ function wrPaginate(sections){
             tt=start(); tb.appendChild(r); } }
           continue;
         }
-        cur.appendChild(el);
+        cur.appendChild(el); if(el.matches(WR_JUST)) wrJustify(el);
         if(over()){ cur.removeChild(el); const carry=[]; let pv=cur.lastElementChild;
           while(pv&&pv.classList.contains('kn')){ carry.unshift(pv); pv=pv.previousElementSibling; }
           if(carry.length===cur.children.length) carry.length=0;
@@ -642,7 +674,7 @@ async function wrDocx(P, filename){
             children:b.rows.map(r=>para(r.flatMap(([l,v],i)=>[R((i?'   ':'')+l+' ',{b:1}),R(v||'..................')])))})]})]})); ch.push(para([R('')])); break;
         case 'radio': b.items.forEach(([on,t])=>ch.push(para([R(on?'☑ ':'☐ '),R(t)],{left:200}))); break;
         case 'sq': ch.push(para([R('■ '+b.t,{b:1})],{kn:1,before:60})); break;
-        case 'lines': b.items.forEach(x=>ch.push(para([R(x.t,{b:x.b})],{left:tw(0.75*(x.lv||0))}))); break;
+        case 'lines': b.items.forEach(x=>ch.push(para([R(x.t,{b:x.b})],{left:tw(0.75*(x.lv||0)),al:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED}))); break;
         case 'h': ch.push(para([R(b.t,{b:1})],{left:tw(0.75*(b.lv||0)),kn:1,before:b.nb?0:80})); break;
         case 'p': ch.push(new D.Paragraph({children:[R(b.t)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(1.25)}})); break;
         case 'mp': ch.push(new D.Paragraph({children:[R(b.t)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(2.5)},spacing:{before:120}})); break;
