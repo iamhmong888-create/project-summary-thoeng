@@ -275,8 +275,11 @@ table.wedt tr.wexc td{background:#fff6e5}
 .wpage .wmr span:nth-child(2){text-align:center}
 .wpage .wmr span:nth-child(3){text-align:right}
 .wpage .wmr.tot{font-weight:700;padding-left:4.5em}
-.wpage .wsign{margin:8px 0 0 30%;text-align:center;white-space:nowrap}
-.wpage .wsign.l{margin-left:4%;text-align:left}
+.wpage .wsign{display:grid;grid-template-columns:1.15cm 6.5cm auto;margin:8px 0 0 4.5cm;white-space:nowrap;row-gap:2px}
+.wpage .wsign.l{margin-left:0.6cm}
+.wpage .wsign .wsc{justify-self:center;text-align:center}
+.wpage .wdots{align-self:end;border-bottom:2px dotted #000;height:0;margin-bottom:7px}
+.wpage span.wdots{margin-bottom:0}
 .wpage .wmh{position:relative;height:62px;margin-bottom:10px}
 .wpage .wmh img{position:absolute;left:0;top:0;height:57px}
 .wpage .wmh div{text-align:center;font-size:29px;font-weight:700;line-height:62px}

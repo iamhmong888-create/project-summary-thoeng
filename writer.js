@@ -442,7 +442,7 @@ function wrDoc(P){
   A.push({k:'sq',t:'พระราชบัญญัติส่งเสริมการเรียนรู้ พ.ศ. 2566'}); A.push({k:'lines',items:wrActLines(P.act||[]).length?wrActLines(P.act):[{lv:1,t:'-'}]});
   A.push({k:'sq',t:'กฎหมายอื่น เช่น ระเบียบ ประกาศ คำสั่ง (ถ้ามี)'}); A.push({k:'lines',items:dash(P.otherLaw)});
   A.push({k:'sq',t:'สอดคล้องกับมาตรฐานการศึกษา ประเภท การศึกษาขั้นพื้นฐาน ในประเด็นการพิจารณา'}); A.push({k:'lines',items:wrStdLines(P.std||[]).length?wrStdLines(P.std):[{lv:1,t:'-'}]});
-  A.push({k:'bar',c:'green',t:'S2 : สรุปเนื้อหาสำคัญของโครงการ',kn:1,pb:1});
+  A.push({k:'bar',c:'green',t:'S2 : สรุปเนื้อหาสำคัญของโครงการ',kn:1});
   A.push({k:'h',t:'1. หลักการและเหตุผล'}); wrLinesOf(P.rationale).forEach(t=>A.push({k:'p',t}));
   A.push({k:'h',t:'2. วัตถุประสงค์'}); A.push({k:'lines',items:wrLinesOf(P.objectives).map((t,i)=>({lv:1,t:`2.${i+1} ${t}`}))});
   A.push({k:'h',t:'3. กลุ่มเป้าหมาย/เป้าหมายและตัวชี้วัด'});
@@ -481,7 +481,7 @@ function wrDoc(P){
   B.push({k:'h',t:'9. การติดตามและประเมินผลโครงการ (วิธีการ/เครื่องมือ)'}); B.push({k:'lines',items:wrLinesOf(P.monitor).map((t,i)=>({lv:2,t:`${i+1}) ${t}`}))});
   B.push({k:'h',t:'10. การวิเคราะห์ความเสี่ยงของโครงการ'});
   B.push({k:'tbl',widths:[45,55],head:[[{t:'ความเสี่ยง'},{t:'การบริหารความเสี่ยง'}]],rows:(P.risks||[]).filter(r=>r[0]||r[1]).map(r=>[r[0],r[1]])});
-  const sg=(name,pos,role)=>({k:'sign',lines:[`ลงชื่อ...................................................${role}`,`(${name||'..................................................'})`,pos?pos:'ตำแหน่ง.............................................']});
+  const sg=(name,pos,role)=>({k:'sign',role,name,pos:pos||''});
   B.push({k:'gap',n:1}); B.push(sg(P.resp,P.respPos,'ผู้เสนอโครงการ'));
   B.push({k:'gap',n:1}); B.push(sg(P.agreeName,P.agreePos,'ผู้เห็นชอบโครงการ'));
   B.push({k:'gap',n:1}); B.push(sg(P.apprName,P.apprPos,'ผู้อนุมัติโครงการ'));
@@ -508,9 +508,11 @@ function wrDoc(P){
   M.push({k:'mp',t:wrThai(`ในการนี้ ผู้รับผิดชอบ จึงได้จัดทำ${full} เป็นที่เรียบร้อยแล้ว จึงขอความอนุเคราะห์ท่านลงนามอนุมัติในโครงการดังกล่าว`)});
   M.push({k:'mp',t:'จึงเรียนมาเพื่อโปรดทราบ และพิจารณา'});
   M.push({k:'gap',n:2});
-  M.push({k:'sign',lines:['ลงชื่อ ..........................................................',`(${P.resp||'..................................................'})`,P.respPos||'ตำแหน่ง']});
+  M.push({k:'sign',name:P.resp,pos:P.respPos||''});
   M.push({k:'gap',n:2});
-  M.push({k:'sign',left:1,lines:['............................................................','............................................................','','ลงชื่อ ..........................................................',`(${P.apprName||'..................................................'})`,P.apprPos||'']});
+  M.push({k:'lines',items:[{lv:0,t:'............................................................................'},{lv:0,t:'............................................................................'}]});
+  M.push({k:'gap',n:1});
+  M.push({k:'sign',left:1,name:P.apprName,pos:P.apprPos||''});
 
   const mg={t:2*CM,r:2*CM,b:2*CM,l:3*CM};
   return [{blocks:A,m:mg},{land:true,blocks:L,m:{t:2*CM,r:2*CM,b:2*CM,l:2.5*CM}},{blocks:B,m:mg},{blocks:E,m:mg},{blocks:M,m:{t:1.5*CM,r:2*CM,b:2*CM,l:3*CM},memo:1}];
@@ -536,7 +538,9 @@ function wrBlockHTML(b){
     case 'gap': return `<div style="height:${(b.n||0.5)*1.5}em"></div>`;
     case 'tbl': return `<table class="wt"${b.fs?` style="font-size:${b.fs}px"`:''}><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
     case 'money': return `<div class="wmoney">${b.rows.map(r=>`<div class="wmr"><span>${esc(r.t)}</span><span>=</span><span>${wrMoney(r.amt)} บาท</span></div>`).join('')}<div class="wmr tot"><span>${esc(b.total.t)}</span><span>=</span><span>${wrMoney(b.total.amt)} บาท</span></div></div>`;
-    case 'sign': return `<div class="wsign${b.left?' l':''}">${b.lines.map(l=>`<div>${esc(l)||'&nbsp;'}</div>`).join('')}</div>`;
+    case 'sign': { const nm=b.name?`(${esc(b.name)})`:'(<span class="wdots" style="display:inline-block;width:5cm"></span>)';
+      const ps=b.pos?esc(b.pos):'ตำแหน่ง<span class="wdots" style="display:inline-block;width:4.2cm"></span>';
+      return `<div class="wsign${b.left?' l':''}"><span>ลงชื่อ</span><span class="wdots"></span><span>${esc(b.role||'')}</span><span></span><span class="wsc">${nm}</span><span></span><span></span><span class="wsc">${ps}</span><span></span></div>`; }
     case 'memohead': return `<div class="wmh"><img src="garuda.png" alt=""><div>บันทึกข้อความ</div></div>`;
     case 'mrow': return `<div class="wmrow${b.plain?' plain':''}">${b.parts.map(([l,v])=>`<span class="wml">${esc(l)}</span><span class="wmv">${esc(v)}</span>`).join('')}</div>`;
     case 'mp': return `<div class="wmp">${esc(b.t)}</div>`;
@@ -644,7 +648,13 @@ async function wrDocx(P, filename){
           const tabs=[{type:D.TabStopType.LEFT,position:cwid-tw(3.4)},{type:D.TabStopType.RIGHT,position:cwid}];
           b.rows.forEach(r=>ch.push(para([R(r.t),R('\t=\t'+wrMoney(r.amt)+' บาท')],{left:tw(1.5),tabs})));
           ch.push(para([R(b.total.t,{b:1}),R('\t=\t'+wrMoney(b.total.amt)+' บาท',{b:1})],{left:tw(3),tabs})); break; }
-        case 'sign': b.lines.forEach((l,i)=>ch.push(para([R(l)],{al:b.left?D.AlignmentType.LEFT:D.AlignmentType.CENTER,left:b.left?tw(1):tw(4.5),kn:i<b.lines.length-1}))); break;
+        case 'sign': { const X0=b.left?tw(0.6):tw(4.5), X1=X0+tw(1.15), X2=X1+tw(6.5), C=(X1+X2)/2, half=Math.min(C, cwid-C);
+          const ctr=t=>para([R(t)],{al:D.AlignmentType.CENTER,left:Math.round(C-half),right:Math.round(cwid-(C+half)),kn:1});
+          ch.push(new D.Paragraph({children:[R('ลงชื่อ\t'+(b.role||''))],indent:{left:X0},keepNext:true,keepLines:true,
+            tabStops:[{type:D.TabStopType.LEFT,position:X2,leader:'dot'}]}));
+          ch.push(ctr(`(${b.name||'..............................................'})`));
+          ch.push(ctr(b.pos||'ตำแหน่ง.......................................'));
+          break; }
         case 'memohead': ch.push(new D.Table({width:{size:cwid,type:D.WidthType.DXA},columnWidths:[tw(2.5),cwid-tw(5),tw(2.5)],
             borders:{top:none,bottom:none,left:none,right:none,insideHorizontal:none,insideVertical:none},
             rows:[new D.TableRow({children:[
