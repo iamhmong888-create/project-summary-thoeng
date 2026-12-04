@@ -427,7 +427,7 @@ function wrDoc(P){
   const total=wrTotal(P), est=wrTotal(P,true), q=wrQuarter(P.start);
   const A=[]; // แนวตั้ง: S1 + S2
   A.push({k:'formno',t:'แบบ กผ-04 (จ)'});
-  A.push({k:'c',t:`รายละเอียดโครงการ ประจำปีงบประมาณ พ.ศ. ${fy}`,b:true,sz:17});
+  A.push({k:'c',t:`รายละเอียดโครงการ ประจำปีงบประมาณ พ.ศ. ${fy}`,b:true,sz:18});
   A.push({k:'c',t:'กรมส่งเสริมการเรียนรู้ กระทรวงศึกษาธิการ',b:true});
   A.push({k:'bar',c:'gray',t:'ชื่อโครงการ',v:full});
   A.push({k:'box',rows:[[['หน่วยงาน',org]],[['ผู้รับผิดชอบ',P.resp],['ตำแหน่ง',P.respPos]],[['โทรศัพท์ สำนักงาน',P.telOffice],['มือถือ',P.mobile],['e-Mail',P.email]]]});
@@ -462,7 +462,7 @@ function wrDoc(P){
   const qcol=(a)=>[0,1,2,3].map(i=>a.bud&&q===i&&total?{t:wrMoney(total),al:'r'}:'');
   const actRows=(P.acts||[]).map((a,i)=>{ const au=wrActAuto(P,i);
     return [`${i+1}. ${a.name}`, a.qty||au.qty, a.qual||'', a.place||au.place, ...qcol(a), a.bud&&total?{t:wrMoney(total),al:'r'}:'']; });
-  L.push({k:'tbl',fs:13.5,widths:[20,12,15,15,7,7,7,7,10],
+  L.push({k:'tbl',fs:14,widths:[20,12,15,15,7,7,7,7,10],
     head:[[{t:'กิจกรรมหลัก',rs:2},{t:'เป้าหมาย',cs:2},{t:'พื้นที่\n(ระยะเวลา)',rs:2},{t:'แผนการใช้จ่ายงบประมาณ (บาท)',cs:4},{t:'งบประมาณรวม\n(บาท)',rs:2}],
           [{t:'เชิงปริมาณ\n(ประเภทเป้าหมาย)'},{t:'เชิงคุณภาพ\n(ผลที่ได้รับ)'},{t:'Q1\n(ต.ค.-ธ.ค.)'},{t:'Q2\n(ม.ค.-มี.ค.)'},{t:'Q3\n(เม.ย.-มิ.ย.)'},{t:'Q4\n(ก.ค.-ก.ย.)'}]],
     rows:[...actRows,[{t:'งบประมาณรวมทั้งสิ้น',cs:4,b:1,al:'c',bg:1},...[0,1,2,3].map(i=>({t:q===i&&total?wrMoney(total):'',b:1,al:'r',bg:1})),{t:total?wrMoney(total):'',b:1,al:'r',bg:1}]]});
@@ -528,7 +528,7 @@ function wrBlockHTML(b){
   const lv=l=>`style="padding-left:${(l||0)*1.4}em"`;
   switch(b.k){
     case 'formno': return `<div class="wfno"><span>${esc(b.t)}</span></div>`;
-    case 'c': return `<div class="wc" style="${b.b?'font-weight:700;':''}${b.sz?`font-size:${b.sz}px;`:''}">${esc(b.t)}</div>`;
+    case 'c': return `<div class="wc" style="${b.b?'font-weight:700;':''}${b.sz?`font-size:${b.sz}pt;`:''}">${esc(b.t)}</div>`;
     case 'bar': return `<div class="wbar ${b.c}${b.kn?' kn':''}">${esc(b.t)}${b.v?` <span style="font-weight:700">${esc(b.v)}</span>`:''}${b.note?`<div class="wnote">${esc(b.note)}</div>`:''}</div>`;
     case 'box': return `<div class="wbox">${b.rows.map(r=>`<div class="wbr">${r.map(([l,v])=>`<span class="wl">${esc(l)}</span><span class="wv">${esc(v||'')}</span>`).join('')}</div>`).join('')}</div>`;
     case 'radio': return `<div class="wradio">${b.items.map(([on,t])=>`<div><span class="wrd${on?' on':''}">${on?'✓':''}</span> ${esc(t)}</div>`).join('')}</div>`;
@@ -538,7 +538,7 @@ function wrBlockHTML(b){
     case 'p': return `<div class="wp_">${esc(b.t)}</div>`;
     case 'note': return `<div class="wln" style="margin-top:6px">${esc(b.t)}</div>`;
     case 'gap': return `<div style="height:${(b.n||0.5)*1.5}em"></div>`;
-    case 'tbl': return `<table class="wt"${b.fs?` style="font-size:${b.fs}px"`:''}><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
+    case 'tbl': return `<table class="wt"${b.fs?` style="font-size:${b.fs}pt"`:''}><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
     case 'money': return `<div class="wmoney">${b.rows.map(r=>`<div class="wmr"><span>${esc(r.t)}</span><span>=</span><span>${wrMoney(r.amt)} บาท</span></div>`).join('')}<div class="wmr tot"><span>${esc(b.total.t)}</span><span>=</span><span>${wrMoney(b.total.amt)} บาท</span></div></div>`;
     case 'sign': { const nm=b.name?`(${esc(b.name)})`:'(<span class="wdots" style="display:inline-block;width:5cm"></span>)';
       const ps=b.pos?esc(b.pos):'ตำแหน่ง<span class="wdots" style="display:inline-block;width:4.2cm"></span>';
@@ -598,7 +598,7 @@ function wrPaginate(sections){
 async function wrBuildPdf(P, onProgress=()=>{}){
   if(!window.html2canvas) await loadScript(H2C_URL);
   if(!window.jspdf) await loadScript(JSPDF_URL);
-  try{ await document.fonts.ready; }catch(e){}
+  try{ await Promise.all(['16pt THSarabunPSK','bold 16pt THSarabunPSK'].map(f=>document.fonts.load(f,'ทดสอบ'))); await document.fonts.ready; }catch(e){}
   const {host,pages}=wrPaginate(wrDoc(P));
   await Promise.all([...host.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):null));
   const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:pages[0].land?'landscape':'portrait',compress:true});
@@ -616,7 +616,7 @@ async function wrBuildPdf(P, onProgress=()=>{}){
 /* ---------- Word (.docx) ---------- */
 async function wrDocx(P, filename){
   if(!window.docx) await loadScript(DOCX_URL);
-  const D=window.docx, F='TH Sarabun New';
+  const D=window.docx, F='TH SarabunPSK';
   const R=(text,o={})=>new D.TextRun({text:String(text??''),bold:o.b,size:o.sz||32,font:F,color:o.color,italics:o.i});
   const tw=cm=>Math.round(cm*567);
   const thin={style:D.BorderStyle.SINGLE,size:4,color:'000000'}, none={style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
@@ -633,10 +633,10 @@ async function wrDocx(P, filename){
     const emit=b=>{
       switch(b.k){
         case 'group': FK=true; b.blocks.forEach(emit); FK=false; break;
-        case 'formno': ch.push(para([R(b.t,{sz:26})],{al:D.AlignmentType.RIGHT})); break;
-        case 'c': ch.push(para([R(b.t,{b:b.b,sz:b.sz?b.sz*2+2:32})],{al:D.AlignmentType.CENTER})); break;
+        case 'formno': ch.push(para([R(b.t,{sz:28})],{al:D.AlignmentType.RIGHT})); break;
+        case 'c': ch.push(para([R(b.t,{b:b.b,sz:b.sz?b.sz*2:32})],{al:D.AlignmentType.CENTER})); break;
         case 'bar': { const runs=[R(b.t,{b:1})]; if(b.v) runs.push(R(' '+b.v,{b:1}));
-          ch.push(para(runs,{fill:fill[b.c],kn:1,before:80,pb:b.pb})); if(b.note) ch.push(para([R(b.note,{sz:26,i:1,color:'C00000'})],{fill:fill[b.c],kn:1})); break; }
+          ch.push(para(runs,{fill:fill[b.c],kn:1,before:80,pb:b.pb})); if(b.note) ch.push(para([R(b.note,{sz:28,i:1,color:'C00000'})],{fill:fill[b.c],kn:1})); break; }
         case 'box': ch.push(new D.Table({width:{size:cwid,type:D.WidthType.DXA},columnWidths:[cwid],rows:[new D.TableRow({children:[new D.TableCell({
             borders:{top:thin,bottom:thin,left:thin,right:thin},margins:{left:100,right:100,top:40,bottom:40},
             children:b.rows.map(r=>para(r.flatMap(([l,v],i)=>[R((i?'   ':'')+l+' ',{b:1}),R(v||'..................')])))})]})]})); ch.push(para([R('')])); break;
@@ -649,7 +649,7 @@ async function wrDocx(P, filename){
         case 'note': ch.push(para([R(b.t)],{before:80})); break;
         case 'gap': for(let i=0;i<(b.n||1);i++) ch.push(para([R('')])); break;
         case 'tbl': {
-          const cw=b.widths.map(w=>Math.round(cwid*w/100)); const sz=(b.fs||15)*2;
+          const cw=b.widths.map(w=>Math.round(cwid*w/100)); const sz=(b.fs||16)*2;
           const cell=(c,isHead)=>{ const o=typeof c==='object'&&c?c:{t:c}; const span=o.cs||1;
             return new D.TableCell({columnSpan:o.cs,rowSpan:o.rs,verticalAlign:isHead?D.VerticalAlign.CENTER:undefined,
               shading:(isHead||o.bg)?{fill:'D9D9D9',type:D.ShadingType.CLEAR,color:'auto'}:undefined,
@@ -676,7 +676,7 @@ async function wrDocx(P, filename){
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},children:[para(garuda?[new D.ImageRun({data:garuda,transformation:{width:50,height:57}})]:[R('')])]}),
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},verticalAlign:D.VerticalAlign.BOTTOM,children:[para([R('บันทึกข้อความ',{b:1,sz:58})],{al:D.AlignmentType.CENTER})]}),
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},children:[para([R('')])]})]})]})); break;
-        case 'mrow': ch.push(para(b.parts.flatMap(([l,v],i)=>[R((i?'     ':'')+l+'  ',{b:1,sz:b.plain?32:36}),R(v)]),{before:60})); break;
+        case 'mrow': ch.push(para(b.parts.flatMap(([l,v],i)=>[R((i?'     ':'')+l+'  ',{b:1,sz:b.plain?32:40}),R(v)]),{before:60})); break;
       }
     };
     sec.blocks.forEach(emit);

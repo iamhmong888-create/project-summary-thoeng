@@ -248,26 +248,28 @@ table.wedt td{vertical-align:top;padding:4px}
 table.wedt input,table.wedt textarea,table.wedt select{width:100%;font-size:14px;padding:5px 6px;margin:0}
 table.wedt tr.wexc td{background:#fff6e5}
 /* หน้ากระดาษ */
-.paper.pg.wpage{font-size:15.5px;line-height:1.5}
+@font-face{font-family:'THSarabunPSK';src:url('fonts/THSarabunPSK-Regular.woff2') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'THSarabunPSK';src:url('fonts/THSarabunPSK-Bold.woff2') format('woff2');font-weight:700;font-display:block}
+.paper.pg.wpage{font-family:'THSarabunPSK','TH SarabunPSK','Sarabun',sans-serif;font-size:16pt;line-height:1.2}
 .wpage .wfno{text-align:right;margin-bottom:6px}
-.wpage .wfno span{border:1px dashed #000;padding:1px 14px;font-size:13px}
+.wpage .wfno span{border:1px dashed #000;padding:0 14px;font-size:14pt}
 .wpage .wc{text-align:center}
 .wpage .wbar{font-weight:700;padding:2px 6px;margin:6px 0 4px}
-.wpage .wbar.gray{background:#d9d9d9;font-size:16.5px}
+.wpage .wbar.gray{background:#d9d9d9;font-size:17pt}
 .wpage .wbar.green{background:#e2efda}
 .wpage .wbar.peach{background:#fbe4d5}
-.wpage .wnote{font-weight:400;font-style:italic;color:#c00000;font-size:13px}
+.wpage .wnote{font-weight:400;font-style:italic;color:#c00000;font-size:14pt}
 .wpage .wbox{border:1px solid #000;padding:4px 10px;margin:8px 0 6px}
 .wpage .wbr{display:flex;gap:4px;align-items:flex-end}
 .wpage .wbr .wl{font-weight:700;white-space:nowrap}
 .wpage .wbr .wv{flex:1;border-bottom:1px dotted #000;min-width:40px;padding:0 4px}
 .wpage .wradio div{display:flex;align-items:center;gap:6px;margin-left:4px}
-.wpage .wrd{display:inline-flex;width:17px;height:17px;border:1.5px solid #000;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.wpage .wrd{display:inline-flex;width:17px;height:17px;border:1.5px solid #000;border-radius:50%;align-items:center;justify-content:center;font-size:13pt;font-weight:700;line-height:1}
 .wpage .wsq{font-weight:700;margin-top:6px}
 .wpage .wln{margin:0}
 .wpage .wh{font-weight:700;margin-top:6px}
 .wpage .wp_{text-indent:2.5em;margin:0}
-.wpage table.wt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed;word-wrap:break-word}
+.wpage table.wt{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed;word-wrap:break-word;font-size:16pt}
 .wpage table.wt th,.wpage table.wt td{border:1px solid #000;padding:2px 5px;vertical-align:top}
 .wpage table.wt th{background:#d9d9d9;text-align:center;vertical-align:middle;font-weight:700}
 .wpage .wmoney{margin:2px 0}
@@ -282,10 +284,10 @@ table.wedt tr.wexc td{background:#fff6e5}
 .wpage span.wdots{margin-bottom:0}
 .wpage .wmh{position:relative;height:62px;margin-bottom:10px}
 .wpage .wmh img{position:absolute;left:0;top:0;height:57px}
-.wpage .wmh div{text-align:center;font-size:29px;font-weight:700;line-height:62px}
+.wpage .wmh div{text-align:center;font-size:29pt;font-weight:700;line-height:62px}
 .wpage .wmrow{display:flex;align-items:flex-end;gap:4px;margin:4px 0}
-.wpage .wmrow .wml{font-weight:700;font-size:18px;white-space:nowrap}
+.wpage .wmrow .wml{font-weight:700;font-size:20pt;white-space:nowrap;line-height:1}
 .wpage .wmrow .wmv{flex:1;border-bottom:1px dotted #000;padding:0 6px}
-.wpage .wmrow.plain .wml{font-size:15.5px}
+.wpage .wmrow.plain .wml{font-size:16pt}
 .wpage .wmrow.plain .wmv{border:0}
 .wpage .wmp{text-indent:2.5cm;margin-top:6px}
