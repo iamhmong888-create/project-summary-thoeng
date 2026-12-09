@@ -294,7 +294,7 @@ function publicDoc(p, settings){
     preOpen:!!t.preOpen&&qs.length>0, postOpen:!!t.postOpen&&qs.length>0, passPct:num(t.passPct)||60,
     shuffle:t.shuffle||'none', shuffleOpt:!!t.shuffleOpt };
   return { title:p.name||'', org:settings?.org||'', dateText:dateRange(p), location:p.location||'',
-    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
+    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, listed:p.showLearner!==false, sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
 }
 
 /* ------------------------------------------------------------------ */
@@ -364,7 +364,7 @@ class LocalStore{
   watchPublic(id, cb){ return this.watch(async()=>cb(await this.getPublic(id))); }
   watchProject(pid, cb){ return this.watch(cb); }
   watchPublicList(cb){ return this.watch(async()=>cb(await this.listPublic())); }
-  async listPublic(){ return Object.values(this.mem.projects).map(p=>({id:p.id,...publicDoc(p,this.mem.settings)})).filter(d=>d.active).sort(byNewest); }
+  async listPublic(){ return Object.values(this.mem.projects).map(p=>({id:p.id,...publicDoc(p,this.mem.settings)})).filter(d=>d.active&&d.listed!==false).sort(byNewest); }
   async addResponse(pid,r){ (this.mem.responses[pid] ||= {})[uid()]=r; this.persist(); }
   async listResponses(pid){ this.reloadMem(); return Object.entries(this.mem.responses[pid]||{}).map(([id,r])=>({id,...r})).sort((a,b)=>a.at-b.at); }
   async deleteResponse(pid,rid){ delete (this.mem.responses[pid]||{})[rid]; this.persist(); }
@@ -612,7 +612,7 @@ class FireStore{
     const pid=id||newId(); await this.r.set('proposals/'+pid, data); return pid; }
   async deleteProposal(id){ await this.r.del('proposals/'+id); }
   async getPublic(id){ return this.r.get('surveys/'+id, null); }
-  async listPublic(){ return (await this.r.query('surveys',['active','EQUAL',true],null)).sort(byNewest); }
+  async listPublic(){ return (await this.r.query('surveys',['active','EQUAL',true],null)).filter(d=>d.listed!==false).sort(byNewest); }
   /* อัปเดตอัตโนมัติ: ตรวจจำนวนคำตอบทุก 6 วินาที (ใช้โควตาน้อยมาก) */
   watchProject(pid, cb){ let sig=null;
     return poll(async()=>{ const [a,b]=await Promise.all([this.r.count('projects/'+pid,'responses'),this.r.count('projects/'+pid,'tests')]);

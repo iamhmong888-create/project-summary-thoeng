@@ -305,7 +305,7 @@ const wrCat=id=>WR_CATS.find(c=>c.id===id)||WR_CATS.find(c=>c.id==='general');
 function wrBlank(){
   const set=S.settings||{}, u=S.user||{};
   const fy=String(currentFY());
-  return { ptype:'quality', name:'', fy, version:'approve', org:set.org||'', resp:[u.prefix,u.name,' ',u.surname].join('').trim(), respPos:u.position||'',
+  return { ptype:'life', name:'', fy, version:'approve', org:set.org||'', resp:[u.prefix,u.name,' ',u.surname].join('').trim(), respPos:u.position||'',
     telOffice:'053 795513', mobile:'', email:'', cat:'', tg:'', n:40, start:'', end:'', location:'',
     plan:[], focus:[], act:[], std:[], otherPlan:'-', orders:'-', otherLaw:'-',
     rationale:'', objectives:'', outText:'', outcText:'', ind:[], acts:[],
@@ -324,15 +324,16 @@ const wrItemDetail=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2); c
 const wrExcluded=it=>/ป้าย|วัสดุ/.test(it.name||'');
 const wrTotal=(P,est)=>(P.items||[]).filter(it=>!est||!wrExcluded(it)).reduce((a,it)=>a+wrItemAmt(it),0);
 /* ประเภทโครงการ — งบพัฒนาคุณภาพผู้เรียนจะสร้างโครงการในระบบสรุปผลให้อัตโนมัติ (ขึ้นหน้าผู้เรียน) */
-const WR_PTYPES=[['quality','โครงการ งบพัฒนาคุณภาพผู้เรียน'],['subsidy','โครงการ งบอุดหนุน'],['self','โครงการ การเรียนรู้เพื่อพัฒนาตนเอง'],['life','โครงการ การเรียนรู้ตลอดชีวิต']];
-const wrPtName=t=>(WR_PTYPES.find(x=>x[0]===t)||WR_PTYPES[0])[1];
-const wrDefTG=(P,cat)=>(P.ptype==='self'||P.ptype==='life')?'ประชาชนทั่วไปในพื้นที่อำเภอเทิง':(cat?.tg||('นักศึกษา '+wrOrgShort(P.org||S.settings.org)));
+/* ลำดับตามที่ใช้งาน — เฉพาะ 'quality' (คุณวุฒิตามระดับ) ที่แสดงที่หน้าผู้เรียน; 'subsidy' เป็นประเภทเดิมที่เลิกใช้ */
+const WR_PTYPES=[['life','โครงการ การเรียนรู้ตลอดชีวิต'],['self','โครงการ การเรียนรู้เพื่อพัฒนาตนเอง'],['quality','โครงการ การเรียนรู้เพื่อคุณวุฒิตามระดับ'],['staff','โครงการ พัฒนาบุคลากร']];
+const wrPtName=t=>t==='subsidy'?'โครงการ งบอุดหนุน (เดิม)':(WR_PTYPES.find(x=>x[0]===t)||WR_PTYPES[2])[1];
+const wrDefTG=(P,cat)=>(P.ptype==='self'||P.ptype==='life')?'ประชาชนทั่วไปในพื้นที่อำเภอเทิง':P.ptype==='staff'?'ครูและบุคลากร สกร.ระดับอำเภอเทิง':(cat?.tg||('นักศึกษา '+wrOrgShort(P.org||S.settings.org)));
 const wrTG=P=>P.tg||wrDefTG(P,wrCat(P.cat));
 /* สร้าง/อัปเดตโครงการในระบบสรุปผลจากโครงการที่เขียน (ใช้กับงบพัฒนาคุณภาพผู้เรียน) */
 async function wrSyncProject(P){
   let pr=P.projectId?await S.store.getProject(P.projectId).catch(()=>null):null;
   const always={name:wrFull(P.name),fiscalYear:String(P.fy),targetGroup:wrTG(P),targetQty:String(P.n||''),startDate:P.start||'',endDate:P.end||'',
-    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||'',proposalId:P.id};
+    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||'',proposalId:P.id,showLearner:P.ptype==='quality'};
   const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
   if(pr){ Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]) pr[k]=v; }
   else pr={...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
@@ -345,22 +346,19 @@ async function wrSyncProject(P){
 /* ------------------------------------------------------------------ */
 function wrGenerate(P, catId){
   const det=wrDetect(P.name);
-  const pri=wrCat(catId||det[0]?.id);
+  const pri=wrCat(catId||(P.ptype==='staff'&&!det.some(d=>d.id==='staff')?'staff':det[0]?.id));
   const sec=det.filter(d=>d.id!==pri.id && d.score>=Math.max(2,(det[0]?.score||0)/2)).slice(0,1).map(d=>wrCat(d.id));
   const T=wrTopic(P.name), org=P.org||S.settings.org;
   const tg=P.tg || wrDefTG(P,pri); const n=num(P.n)||40;
   const Sk=wrSkill(T); const c={T,S:Sk,A:/^ด้าน/.test(Sk)?T:Sk,full:wrFull(P.name),royal:/จิตอาสาพระราชทาน/.test(P.name),nnet:/n-?net|เอ็นเน็ต/i.test(P.name),tg,n,org};
   const uniq=a=>[...new Set(a.filter(Boolean))];
   const all=[pri,...sec];
-  const plan=uniq(all.flatMap(x=>x.plan.map(wrPlanId))).slice(0,3);
-  const focus=uniq(all.flatMap(x=>x.focus)).slice(0,4);
-  const act=uniq([...all.flatMap(x=>x.act),...(P.ptype==='self'?['m6_2','m9']:P.ptype==='life'?['m6_1','m7']:[])]).sort((a,b)=>WR_ACT.findIndex(x=>x[0]===a)-WR_ACT.findIndex(x=>x[0]===b));
-  const std=uniq(all.flatMap(x=>x.std)).sort();
+  const {plan,focus,act,std}=wrAlign(P,all);
   const objs=pri.objs(c);
   // หลักการและเหตุผล 3 ย่อหน้า: กฎหมาย/นโยบาย → สภาพปัญหา/ความจำเป็น → สิ่งที่จะทำ
   const law={self:'พระราชบัญญัติส่งเสริมการเรียนรู้ พ.ศ. 2566 มาตรา 9 กำหนดให้การเรียนรู้เพื่อการพัฒนาตนเองมีเป้าหมายเพื่อพัฒนาศักยภาพ ทักษะ และความเชี่ยวชาญเฉพาะด้านตามความถนัดของตน การประกอบอาชีพ การพัฒนาอาชีพ การยกระดับคุณภาพชีวิตของตน ครอบครัว ชุมชน หรือสังคม',
     level:'พระราชบัญญัติส่งเสริมการเรียนรู้ พ.ศ. 2566 มาตรา 5 กำหนดให้การส่งเสริมการเรียนรู้มีวัตถุประสงค์เพื่อพัฒนาบุคคลให้มีความสมบูรณ์ทั้งร่างกาย จิตใจ อารมณ์ สังคมและสติปัญญา เป็นคนดี มีวินัย และมีทักษะการเรียนรู้ ทักษะอาชีพ และทักษะชีวิตที่สอดคล้องและเท่าทันพัฒนาการของโลก',
-    life:'พระราชบัญญัติส่งเสริมการเรียนรู้ พ.ศ. 2566 มาตรา 7 กำหนดให้การเรียนรู้ตลอดชีวิตมีเป้าหมายเพื่อจัดให้มีระบบกระตุ้น ชี้แนะ หรืออำนวยความสะดวกให้บุคคลสามารถเรียนรู้ได้ด้วยตนเองในเรื่องที่ตนสนใจหรือตามความถนัดของตน และเข้าถึงแหล่งเรียนรู้ทุกประเภทได้ในเวลาที่ตนสะดวก'}[P.ptype==='self'?'self':P.ptype==='life'?'life':pri.type];
+    life:'พระราชบัญญัติส่งเสริมการเรียนรู้ พ.ศ. 2566 มาตรา 7 กำหนดให้การเรียนรู้ตลอดชีวิตมีเป้าหมายเพื่อจัดให้มีระบบกระตุ้น ชี้แนะ หรืออำนวยความสะดวกให้บุคคลสามารถเรียนรู้ได้ด้วยตนเองในเรื่องที่ตนสนใจหรือตามความถนัดของตน และเข้าถึงแหล่งเรียนรู้ทุกประเภทได้ในเวลาที่ตนสะดวก'}[P.ptype==='self'?'self':P.ptype==='life'?'life':P.ptype==='quality'?'level':pri.type];
   const f0=focus.map(id=>id.split(':')).find(([g])=>g!=='F'); const fg=f0&&WR_FOCUS.find(x=>x.n===f0[0]);
   const p0=WR_PLAN_FLAT.find(x=>x.id===plan[0]);
   const p1=law+' ประกอบกับกรมส่งเสริมการเรียนรู้ได้กำหนดจุดเน้นการดำเนินงาน ภายใต้แนวคิด “สกร. สร้างคนฉลาดเรียนรู้” มุ่งสร้างคนเรียนรู้เพื่อเท่าทันพัฒนาการของโลก และอยู่ในสังคมอย่างมีความสุข'
@@ -394,6 +392,65 @@ function wrGenerate(P, catId){
     memoPurpose:objs[0]+(second?' รวมทั้ง'+second:''),
     _days:days };
 }
+/* ------------------------------------------------------------------ */
+/* เลือกข้อที่สอดคล้องใน S1 ให้เหมาะกับ "โครงการนี้"                     */
+/* ให้คะแนนทุกข้อในแต่ละเอกสาร จากคำในชื่อโครงการ + คำที่เกี่ยวข้องกับเรื่อง  */
+/* + ประเภทโครงการ แล้วเลือกข้อที่คะแนนสูงสุด                              */
+/* ------------------------------------------------------------------ */
+const WR_REL={career:['อาชีพ','รายได้','ผู้ประกอบการ','ทักษะอาชีพ','ตลาด'],scout:['จิตอาสา','ทำงานร่วมกัน','ประสบการณ์','พลเมือง','คุณธรรม'],
+  moral:['คุณธรรม','จริยธรรม','พลเมือง','ประชาธิปไตย','ชาติ','ศาสนา'],reading:['อ่าน','รู้หนังสือ','ห้องสมุด','หนังสือ','มุมหนังสือ'],
+  digital:['ดิจิทัล','เทคโนโลยี','สื่อ','ออนไลน์','AI','แพลตฟอร์ม'],science:['วิทยาศาสตร์','นวัตกรรม','เทคโนโลยี','คิดวิเคราะห์'],
+  academic:['คุณวุฒิ','หลักสูตร','ผลสัมฤทธิ์','เทียบโอน','ประเมิน','สอบ'],language:['สื่อสาร','ภาษา'],health:['สุขภาพ','ผู้สูงอายุ','สูงวัย','สุขภาวะ'],
+  drugs:['ปลอดภัย','สุขภาวะ','ภูมิคุ้มกัน'],env:['พอเพียง','สิ่งแวดล้อม','เกษตร','ทรัพยากร'],finance:['การเงิน','หนี้','ออม'],
+  culture:['วัฒนธรรม','ภูมิปัญญา','ท้องถิ่น','ประเพณี','ความเป็นไทย'],staff:['ครู','บุคลากร','สมรรถนะ','นักจัดการเรียนรู้'],sport:['สุขภาพ','ทำงานร่วมกัน','สุขภาวะ'],
+  community:['ชุมชน','ภาคีเครือข่าย','แหล่งเรียนรู้','มีส่วนร่วม'],special:['เปราะบาง','ชาติพันธุ์','ผู้สูงอายุ','ห่างไกล','พื้นที่สูง'],general:['ทักษะชีวิต','คุณภาพชีวิต']};
+const WR_STOP=new Set(['โครงการ','การ','และ','เพื่อ','ของ','ใน','ที่','ให้','กับ','แก่','ระดับ','อำเภอ','เทิง','สกร','ศกร','ภาค','เรียน','ภาคเรียน','ปี','ปีการศึกษา','การศึกษา','ประจำ','ศูนย์','ส่งเสริม','เรียนรู้','การเรียนรู้','จัด','กิจกรรม','อบรม','ฝึกอบรม','พัฒนา','เชิง','ปฏิบัติการ','ทำ','ด้วย','จาก','สู่','แบบ','เรื่อง','สำหรับ','ประชาชน','นักศึกษา','ผู้เรียน','ครั้ง','แห่ง','วัน','มี','เป็น','ได้','ไป','ความ','ใหม่']);
+function wrWords(t){
+  const out=new Set(); const s=String(t||'');
+  if(window.Intl?.Segmenter){ for(const x of new Intl.Segmenter('th',{granularity:'word'}).segment(s)) if(x.isWordLike){ const w=x.segment.trim(); if(w.length>=2 && !WR_STOP.has(w) && !/^\d+$/.test(w)) out.add(w); } }
+  else s.split(/\s+/).forEach(w=>{ if(w.length>=2&&!WR_STOP.has(w)) out.add(w); });
+  return [...out];
+}
+function wrAlign(P, cats){
+  const name=String(P.name||''), pt=P.ptype||'quality';
+  const q=new Map(); // คำค้น → น้ำหนัก
+  wrWords(wrTopic(name)).forEach(w=>q.set(w,3));
+  cats.forEach((c,ci)=>{ c.kw.filter(k=>name.toLowerCase().includes(k.toLowerCase())).forEach(k=>q.set(k,Math.max(q.get(k)||0,3)));
+    (WR_REL[c.id]||[]).forEach(k=>q.set(k,Math.max(q.get(k)||0,ci?1:2))); });
+  const score=t=>{ let s=0; for(const [w,v] of q) if(t.includes(w)) s+=v; return s; };
+  const pref=new Set(cats.flatMap((c,i)=>(i?c.plan.slice(0,1):c.plan)));
+  // แผนจังหวัด: เลือกแนวทาง 2 ข้อที่ตรงที่สุด (ไม่ซ้ำกลยุทธ์ถ้าเลี่ยงได้)
+  const ptBonus=x=>({quality:/^1\.[23]/,self:/^2\.4/,life:/^3\./,staff:/^1\.4/}[pt]||/^$/).test(x.num)?2:0;
+  const planR=WR_PLAN_FLAT.map(x=>({x,s:score(x.t+' '+x.strat.t)+(pref.has(x.num)?4:0)+ptBonus(x)})).sort((a,b)=>b.s-a.s);
+  const plan=[]; const usedStrat=new Set();
+  for(const r of planR){ if(plan.length>=2||r.s<3) break; if(usedStrat.has(r.x.strat.n)&&planR.some(o=>o.s===r.s&&!usedStrat.has(o.x.strat.n))) continue; plan.push(r.x.id); usedStrat.add(r.x.strat.n); }
+  if(!plan.length) plan.push(planR[0].x.id);
+  plan.sort((a,b)=>WR_PLAN_FLAT.findIndex(x=>x.id===a)-WR_PLAN_FLAT.findIndex(x=>x.id===b));
+  // จุดเน้น: 2 ข้อย่อยที่ตรงที่สุด + โครงการสำคัญ (Flagship) ถ้าเกี่ยวข้อง
+  const fpref=new Set(cats.flatMap((c,i)=>(i?c.focus.slice(0,1):c.focus)));
+  const fItems=WR_FOCUS.flatMap(f=>f.i.map((t,i)=>({id:f.n+':'+i,flag:f.n==='F',s:score(t+' '+(f.n==='F'?'':f.t))+(fpref.has(f.n+':'+i)?3:0)})));
+  const fr=fItems.filter(x=>!x.flag).sort((a,b)=>b.s-a.s), fl=fItems.filter(x=>x.flag&&x.s>=3).sort((a,b)=>b.s-a.s);
+  const focus=[...fr.filter(x=>x.s>=2).slice(0,2).map(x=>x.id), ...fl.slice(0,1).map(x=>x.id)]; if(!focus.length) focus.push(fr[0].id);
+  focus.sort((a,b)=>{ const o=id=>{ const [g,i]=id.split(':'); return (g==='F'?9:+g)*100+(+i); }; return o(a)-o(b); });
+  // พ.ร.บ.: รูปแบบการเรียนรู้ตามประเภทโครงการ (ไม่ปนกัน) + มาตราที่เกี่ยวกับเรื่องของโครงการ
+  const has=(...ws)=>ws.some(w=>name.includes(w)||[...q.keys()].some(k=>k.includes(w)));
+  let act={life:['m6_1','m7'],self:['m6_2','m9','m10_1'],quality:['m6_3','m11','m12_2'],staff:['m5']}[pt]||['m5'];
+  if(pt==='life'){ if(has('ดิจิทัล','เทคโนโลยี','ออนไลน์','สื่อ')) act.push('m8_1'); if(has('แหล่งเรียนรู้','ห้องสมุด','ศูนย์การเรียนรู้')) act.push('m8_2'); if(has('อ่าน','หนังสือ','รู้หนังสือ')) act.push('m8_3'); if(has('ภูมิปัญญา','วัฒนธรรม','ประเพณี','ปราชญ์')) act.push('m8_4'); }
+  if(pt==='self' && has('ภาคีเครือข่าย','เครือข่าย','ชุมชน')) act.push('m10_2');
+  if(pt==='quality'){ if(has('สอบ','ประเมิน','N-NET','เทียบ','ผลสัมฤทธิ์')) act.push('m12_3'); if(has('ปฐมนิเทศ','รับสมัคร','นักศึกษาใหม่')) act.push('m12_1'); }
+  if(pt!=='staff' && cats.some(c=>['scout','moral','sport','drugs'].includes(c.id))) act.push('m5');
+  if(pt==='staff' && has('ดิจิทัล','เทคโนโลยี','AI')) act.push('m8_1');
+  if(has('ชุมชน','ภาคีเครือข่าย','ภูมิปัญญา','มีส่วนร่วม')||cats.some(c=>c.id==='community')) act.push('m22');
+  act=[...new Set(act)].sort((a,b)=>WR_ACT.findIndex(x=>x[0]===a)-WR_ACT.findIndex(x=>x[0]===b));
+  // มาตรฐานการศึกษา: 3 ข้อย่อยที่ตรงที่สุด
+  const spref=new Set(cats.flatMap((c,i)=>(i?c.std.slice(0,1):c.std)));
+  const sItems=WR_STD.flatMap(s=>s.subs?s.subs.flatMap(sb=>sb.i.map(([id,t])=>({id,t:t+' '+sb.t}))):s.i.map(([id,t])=>({id,t})));
+  const sr=sItems.map(x=>({id:x.id,s:score(x.t)+(spref.has(x.id)?3:0)+(pt==='staff'&&x.id==='2.4'?4:0)})).sort((a,b)=>b.s-a.s);
+  const std=sr.filter(x=>x.s>=2).slice(0,3).map(x=>x.id); if(!std.length) std.push(sr[0].id);
+  std.sort();
+  return {plan,focus,act,std};
+}
+
 /* ค่าอัตโนมัติในตารางกิจกรรม (ถ้าครูไม่ได้กรอกเอง) */
 function wrActAuto(P, i){
   const os=wrOrgShort(P.org), tg=wrTG(P), n=num(P.n), rng=wrRange(P.start,P.end), loc=P.location||os;
@@ -745,7 +802,7 @@ async function renderWriter(id){
   app.innerHTML=`<div class="row" style="margin-bottom:12px"><h1 style="margin:0">📝 เขียนโครงการ</h1><span class="spacer"></span><a class="btn" href="#write-new">+ เขียนโครงการใหม่</a></div>
     <p class="muted" style="margin-top:0">พิมพ์ชื่อโครงการ แล้วให้ระบบวิเคราะห์และเขียนเนื้อหาตามแบบ กผ-04 (จ) ให้ แก้ไขได้ทุกช่อง ดาวน์โหลดเป็น PDF หรือ Word และสั่งพิมพ์ได้ทันที</p>
     ${list.length?`<div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>ชื่อโครงการ</th><th>ประเภท</th><th>ปีงบประมาณ</th><th>ผู้รับผิดชอบ</th><th>แก้ไขล่าสุด</th><th></th></tr></thead><tbody>
-      ${list.map(p=>`<tr><td><a href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">หน้าผู้เรียน ✓</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
+      ${list.map(p=>`<tr><td><a href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
         <td style="white-space:nowrap"><a class="btn ghost sm" href="#wpdf-${esc(p.id)}">📄 PDF</a> ${(isAdmin()||p.owner===S.user.email)?`<button class="btn ghost sm danger" data-del="${esc(p.id)}">ลบ</button>`:''}</td></tr>`).join('')}
       </tbody></table></div>`:`<div class="card empty">ยังไม่มีโครงการที่เขียนไว้ — กด “+ เขียนโครงการใหม่” เพื่อเริ่ม</div>`}`;
   $$('[data-del]').forEach(b=>b.onclick=async()=>{ if(!await ask('ลบโครงการที่เขียนไว้นี้?','ลบ')) return; await S.store.deleteProposal(b.dataset.del); toast('ลบแล้ว'); renderWriter(); });
@@ -757,6 +814,7 @@ async function renderWriter(id){
 async function renderWriterEdit(id){
   let P = id ? await S.store.getProposal(id) : null;
   if(id && !P) throw new Error('ไม่พบโครงการนี้');
+  if(P && !P.ptype) P.ptype='quality';
   P = {...wrBlank(), ...(P||{})};
   const years=yearList(await S.store.getYears().catch(()=>[]), []);
   if(!years.includes(String(P.fy))) years.unshift(String(P.fy));
@@ -774,7 +832,7 @@ async function renderWriterEdit(id){
       <button class="btn ghost" id="wSave">💾 บันทึก</button><button class="btn" id="wPdf">📄 ดู PDF / พิมพ์</button><button class="btn ghost" id="wDoc">⬇ Word</button></div>
     <div class="card wstart">
       <label>ประเภทโครงการ</label>
-      <select data-k="ptype" style="max-width:420px;font-size:17px">${WR_PTYPES.map(([k,t])=>`<option value="${k}" ${P.ptype===k?'selected':''}>${esc(t)}</option>`).join('')}</select>
+      <select data-k="ptype" style="max-width:420px;font-size:17px">${[...WR_PTYPES,...(P.ptype==='subsidy'?[['subsidy',wrPtName('subsidy')]]:[])].map(([k,t])=>`<option value="${k}" ${P.ptype===k?'selected':''}>${esc(t)}</option>`).join('')}</select>
       <div class="small" id="wPt" style="margin:4px 0 10px"></div>
       <label style="font-size:18px">ชื่อโครงการ *</label>
       <input type="text" data-k="name" value="${v('name')}" placeholder="เช่น โครงการอบรมอาชีพการทำไม้กวาดดอกหญ้า" style="font-size:18px">
@@ -851,11 +909,12 @@ async function renderWriterEdit(id){
   const root=$('#wroot');
 
   const ptHint=()=>{ const el=$('#wPt'); if(!el) return;
+    const link=P.projectId?` — <a href="#p-${esc(P.projectId)}">เปิดหน้าโครงการ (แบบทดสอบ/แบบประเมิน/สรุปผล)</a>`:'';
     el.innerHTML=P.ptype==='quality'
-      ? (P.projectId?`✅ แสดงที่หน้าผู้เรียนแล้ว — <a href="#p-${esc(P.projectId)}">เปิดหน้าโครงการ (แบบทดสอบ/แบบประเมิน/สรุปผล)</a>`:'📢 เมื่อกดบันทึก โครงการนี้จะไปแสดงที่หน้าผู้เรียน (index) ให้อัตโนมัติ')
-      : '<span class="muted">โครงการประเภทนี้ไม่แสดงที่หน้าผู้เรียน (ใช้ปุ่ม “นำไปสร้างโครงการสรุปผล” ได้ถ้าต้องการ)</span>';
+      ? (P.projectId?`✅ อยู่ในระบบสรุปผล และแสดงที่หน้าผู้เรียนแล้ว${link}`:'📢 เมื่อกดบันทึก โครงการจะเข้าระบบสรุปผล และแสดงที่หน้าผู้เรียน (index) ให้อัตโนมัติ')
+      : (P.projectId?`✅ อยู่ในระบบสรุปผลแล้ว (ไม่แสดงที่หน้าผู้เรียน)${link}`:'<span class="muted">เมื่อกดบันทึก โครงการจะเข้าระบบสรุปผลให้ครูเพิ่มข้อมูลได้ แต่<b>ไม่แสดง</b>ที่หน้าผู้เรียน — ถ้าต้องให้ผู้เข้าร่วมทำแบบประเมิน ใช้ลิงก์/QR จากหน้าโครงการ</span>');
     const tp=$('[data-k=tg]'); if(tp) tp.placeholder=wrDefTG(P,wrCat(P.cat));
-    const tb=$('#wToProj'); if(tb) tb.style.display=(P.ptype==='quality')?'none':''; };
+    const tb=$('#wToProj'); if(tb) tb.style.display='none'; };
   const sync=()=>{ ptHint(); $$('[data-pick]').forEach(cb=>cb.checked=(P[cb.dataset.pick]||[]).includes(cb.value));
     ['plan','focus','act','std'].forEach(k=>{ const n=(P[k]||[]).length; const el=$(`[data-cnt="${k}"]`); if(el){ el.textContent=n?`เลือก ${n} ข้อ`:'ยังไม่เลือก'; el.className='pill'+(n?'':' off'); } });
     const r=wrRange(P.start,P.end); $('#wRng').textContent=r?`ระยะเวลา: ${r} (${wrDays(P.start,P.end)} วัน)`:'';
@@ -940,8 +999,9 @@ async function renderWriterEdit(id){
   };
   const save=async(quiet)=>{ if(!String(P.name||'').trim()){ toast('กรุณาพิมพ์ชื่อโครงการ'); return null; }
     try{ const nid=await S.store.saveProposal(P); P.id=nid; dirty=false;
-      if(P.ptype==='quality'){ try{ const pid=await wrSyncProject(P); if(pid!==P.projectId){ P.projectId=pid; await S.store.saveProposal(P); if(!quiet) toast('บันทึกแล้ว — โครงการขึ้นที่หน้าผู้เรียนแล้ว'); quiet=true; } ptHint(); }
-        catch(e){ console.error(e); toast('บันทึกแล้ว แต่สร้างโครงการที่หน้าผู้เรียนไม่สำเร็จ: '+e.message); quiet=true; } }
+      try{ const pid=await wrSyncProject(P); if(pid!==P.projectId){ P.projectId=pid; await S.store.saveProposal(P);
+          if(!quiet) toast(P.ptype==='quality'?'บันทึกแล้ว — เข้าระบบสรุปผลและขึ้นที่หน้าผู้เรียนแล้ว':'บันทึกแล้ว — เข้าระบบสรุปผลแล้ว'); quiet=true; } ptHint(); }
+      catch(e){ console.error(e); toast('บันทึกแล้ว แต่สร้างโครงการในระบบสรุปผลไม่สำเร็จ: '+e.message); quiet=true; }
       if(!quiet) toast('บันทึกแล้ว');
       if(location.hash!=='#write-'+nid) history.replaceState(null,'','#write-'+nid); return nid; }
     catch(err){ toast('บันทึกไม่สำเร็จ: '+err.message); return null; } };
