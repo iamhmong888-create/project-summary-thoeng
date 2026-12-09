@@ -312,10 +312,12 @@ table.wedt tr.wexc td{background:#fff6e5}
 .wpage .aporg .top{margin:0 auto;width:72%;text-align:center;background:#9fc5f8;border:1.5px solid #3d6fb6;padding:6px;font-size:14pt;font-weight:700}
 .wpage .aporg .dir{margin:10px auto 0;width:42%;text-align:center;background:#f2c4f0;border:1.5px solid #9b4f96;padding:5px;font-size:13pt;font-weight:700}
 .wpage .aporg .vline{width:2px;height:18px;background:#000;margin:0 auto}
-.wpage .aporg .hline{height:2px;background:#000;margin:0 24% 0 24%}
-.wpage .aporg .cols{display:grid;grid-template-columns:42% 58%;gap:12px;margin-top:0}
-.wpage .aporg .cols>div{display:flex;flex-direction:column;align-items:center}
-.wpage .aporg .cols>div::before{content:'';width:2px;height:16px;background:#000}
+.wpage .aporg .cols{display:grid;grid-template-columns:calc(42% - 6px) calc(58% - 6px);column-gap:12px;margin-top:0}
+.wpage .aporg .cols>div{display:flex;flex-direction:column;align-items:center;position:relative;padding-top:18px}
+.wpage .aporg .cols>div::before{content:'';position:absolute;top:0;left:calc(50% - 1px);width:2px;height:18px;background:#000}
+.wpage .aporg .cols>div::after{content:'';position:absolute;top:0;height:2px;background:#000}
+.wpage .aporg .cols>div:first-child::after{left:calc(50% - 1px);right:-7px}
+.wpage .aporg .cols>div:last-child::after{left:-7px;right:calc(50% - 1px)}
 .wpage .aporg .gname{border:1.5px solid #555;background:#ece6f5;padding:4px 18px;font-size:13pt;font-weight:700;margin-bottom:14px}
 .wpage .aporg .box{width:100%;padding:8px 10px;align-self:stretch}
 .wpage .aporg .box.a{background:#f4dede}

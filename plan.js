@@ -80,7 +80,7 @@ function apProject(P, n, groupName, first, firstOfAll){
   B.push({k:'h',t:'5. วิธีดำเนินการ'});
   const qcol=a=>[0,1,2,3].map(i=>a.bud&&q===i&&total?{t:wrMoney(total),al:'r'}:{t:'-',al:'c'});
   const actRows=(P.acts||[]).map((a,i)=>{ const au=wrActAuto(P,i); return [`5.${i+1} ${a.name}`,a.qty||au.qty,a.qual||'',a.place||au.place,...qcol(a),a.bud&&total?{t:wrMoney(total),al:'r'}:{t:'-',al:'c'}]; });
-  B.push({k:'tbl',fs:12,widths:[21,12,14,14,7,7,7,7,11],
+  B.push({k:'tbl',fs:12,ext:1.2,widths:[14,10,11,10,11,11,11,11,11],
     head:[[{t:'กิจกรรมหลัก',rs:2},{t:'เป้าหมาย',cs:2},{t:'พื้นที่\n(ระยะเวลา)',rs:2},{t:'แผนการใช้จ่ายงบประมาณ (บาท)',cs:4},{t:'งบประมาณรวม\n(บาท)',rs:2}],
           [{t:'เชิงปริมาณ\n(ประเภทเป้าหมาย)'},{t:'เชิงคุณภาพ\n(ผลที่ได้รับ)'},{t:'Q1\n(ตค-ธค)'},{t:'Q2\n(มค-มีค)'},{t:'Q3\n(เมย-มิย)'},{t:'Q4\n(กค-กย)'}]],
     rows:[[{t:'ภารกิจที่ 1',cs:9,b:1}],...actRows,[{t:'งบประมาณรวมทั้งสิ้น',cs:4,b:1,al:'c',bg:1},...[0,1,2,3].map(i=>({t:q===i&&total?wrMoney(total):'',b:1,al:'r',bg:1})),{t:total?wrMoney(total):'',b:1,al:'r',bg:1}]]});
@@ -133,7 +133,7 @@ function apBlockHTML(b){
 function apOrgHTML(){
   return `<div class="aporg"><div class="top">โครงสร้างการบริหารงาน ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเทิง</div>
     <div class="dir">ผู้อำนวยการ สกร.ระดับอำเภอเทิง</div>
-    <div class="vline"></div><div class="hline"></div>
+    <div class="vline"></div>
     <div class="cols"><div><div class="gname">กลุ่มอำนวยการ</div><div class="box a">${AP_D.orgAdmin.map(t=>`<div>- ${esc(t)}</div>`).join('')}</div></div>
       <div><div class="gname">กลุ่มจัดการเรียนรู้</div><div class="box b">${AP_D.orgLearn.map(t=>`<div>${t.startsWith('*')?'&nbsp;&nbsp;&nbsp;'+esc(t):'- '+esc(t)}</div>`).join('')}</div></div></div></div>`;
 }

@@ -610,7 +610,7 @@ function wrBlockHTML(b){
     case 'p': return `<div class="wp_">${esc(b.t)}</div>`;
     case 'note': return `<div class="wln" style="margin-top:6px">${esc(b.t)}</div>`;
     case 'gap': return `<div style="height:${(b.n||0.5)*1.5}em"></div>`;
-    case 'tbl': return `<table class="wt"${b.fs?` style="font-size:${b.fs}pt"`:''}><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
+    case 'tbl': return `<table class="wt" style="${b.fs?`font-size:${b.fs}pt;`:''}${b.ext?`width:calc(100% + ${b.ext}cm);`:''}"><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
     case 'money': return `<div class="wmoney">${b.rows.map(r=>`<div class="wmr"><span>${esc(r.t)}</span><span>=</span><span>${wrMoney(r.amt)} บาท</span></div>`).join('')}<div class="wmr tot"><span>${esc(b.total.t)}</span><span>=</span><span>${wrMoney(b.total.amt)} บาท</span></div></div>`;
     case 'sign': { const nm=b.name?`(${esc(b.name)})`:'(<span class="wdots" style="display:inline-block;width:5cm"></span>)';
       const ps=b.pos?esc(b.pos):'ตำแหน่ง<span class="wdots" style="display:inline-block;width:4.2cm"></span>';
@@ -758,13 +758,13 @@ async function wrDocx(P, filename, opt={}){
         case 'note': ch.push(para([R(b.t)],{before:80})); break;
         case 'gap': for(let i=0;i<(b.n||1);i++) ch.push(para([R('')])); break;
         case 'tbl': {
-          const cw=b.widths.map(w=>Math.round(cwid*w/100)); const sz=(b.fs||16)*2;
+          const tws=cwid+(b.ext?tw(b.ext):0); const cw=b.widths.map(w=>Math.round(tws*w/100)); const sz=(b.fs||16)*2;
           const cell=(c,isHead)=>{ const o=typeof c==='object'&&c?c:{t:c}; const span=o.cs||1;
             return new D.TableCell({columnSpan:o.cs,rowSpan:o.rs,verticalAlign:isHead?D.VerticalAlign.CENTER:undefined,
               shading:(isHead||o.bg)?{fill:'D9D9D9',type:D.ShadingType.CLEAR,color:'auto'}:undefined,
               borders:{top:thin,bottom:thin,left:thin,right:thin},margins:{left:70,right:70},
               children:String(o.t??'').split('\n').map(l=>para([R(l,{b:isHead||o.b,sz})],{al:isHead?D.AlignmentType.CENTER:AL[o.al||'l']}))}); };
-          ch.push(new D.Table({width:{size:cwid,type:D.WidthType.DXA},columnWidths:cw,
+          ch.push(new D.Table({width:{size:tws,type:D.WidthType.DXA},columnWidths:cw,
             rows:[...b.head.map(r=>new D.TableRow({tableHeader:true,cantSplit:true,children:r.map(c=>cell(c,true))})),
                   ...b.rows.map(r=>new D.TableRow({cantSplit:true,children:r.map(c=>cell(c,false))}))]}));
           ch.push(para([R('')])); break; }

@@ -43,7 +43,7 @@ function apChapter1(fy){
   B.push({k:'tbl',widths:[40,20,20,20],head:[[{t:'วุฒิการศึกษา',rs:2},{t:'จำนวน',cs:2},{t:'รวม',rs:2}],[{t:'ชาย'},{t:'หญิง'}]],
     rows:st.map(r=>[r[0],{t:r[1]?String(r[1]):'-',al:'c'},{t:r[2]?String(r[2]):'-',al:'c'},{t:String(r[1]+r[2]),al:'c'}]).concat([[{t:'รวม',b:1,al:'c'},{t:String(sm),b:1,al:'c'},{t:String(sf),b:1,al:'c'},{t:String(sm+sf),b:1,al:'c'}]])});
   B.push({k:'h',t:'4.2 รายละเอียดข้อมูลบุคลากร',lv:1});
-  B.push({k:'tbl',widths:[7,35,22,16,20],head:[[{t:'ที่'},{t:'ชื่อ - สกุล'},{t:'ตำแหน่ง/วิทยฐานะ'},{t:'วุฒิการศึกษา'},{t:'สาขา'}]],rows:D.staff.map((r,i)=>[{t:String(i+1),al:'c'},...r])});
+  B.push({k:'tbl',ext:1.2,widths:[6,33,21,15,25],head:[[{t:'ที่'},{t:'ชื่อ - สกุล'},{t:'ตำแหน่ง/วิทยฐานะ'},{t:'วุฒิการศึกษา'},{t:'สาขา'}]],rows:D.staff.map((r,i)=>[{t:String(i+1),al:'c'},...r])});
   const vil=apSum(D.tambon,1), pm=apSum(D.tambon,2), pf=apSum(D.tambon,3);
   B.push(T('กลุ่มเป้าหมายผู้รับบริการ',1),{k:'h',t:'5. กลุ่มเป้าหมายผู้รับบริการ'});
   B.push({k:'p',t:`ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเทิง จัดส่งเสริมการเรียนรู้ในพื้นที่อำเภอเทิง จังหวัดเชียงราย ประกอบด้วย ${D.tambon.length} ตำบล ${apFmt(vil)} หมู่บ้าน ดังนี้`});
