@@ -187,7 +187,7 @@ header.top .brand.brand-lg{flex:1 1 0;min-width:0}
 /* PDF */
 .pdfhost{position:absolute;left:-12000px;top:0;width:auto}
 .paper.pg{max-width:none;box-shadow:none;margin:0;position:relative;box-sizing:border-box;background:#fff;font-size:15.5px;line-height:1.55;color:#000}
-.paper.pg .pgc{overflow:hidden}
+.paper.pg .pgc{overflow:hidden;margin-right:-1.4cm;padding-right:1.4cm}
 .paper.pg table{table-layout:fixed;word-wrap:break-word}
 .paper.pg .pgno{position:absolute;font-size:15.5px}
 .paper.pg .rp-imgs{margin:4px 0 10px}
