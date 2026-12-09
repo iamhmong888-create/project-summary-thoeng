@@ -614,12 +614,12 @@ function wrBlockHTML(b){
     case 'money': return `<div class="wmoney">${b.rows.map(r=>`<div class="wmr"><span>${esc(r.t)}</span><span>=</span><span>${wrMoney(r.amt)} บาท</span></div>`).join('')}<div class="wmr tot"><span>${esc(b.total.t)}</span><span>=</span><span>${wrMoney(b.total.amt)} บาท</span></div></div>`;
     case 'sign': { const nm=b.name?`(${esc(b.name)})`:'(<span class="wdots" style="display:inline-block;width:5cm"></span>)';
       const ps=b.pos?esc(b.pos):'ตำแหน่ง<span class="wdots" style="display:inline-block;width:4.2cm"></span>';
-      return `<div class="wsign${b.left?' l':''}"><span>ลงชื่อ</span><span class="wdots"></span><span>${esc(b.role||'')}</span><span></span><span class="wsc">${nm}</span><span></span><span></span><span class="wsc">${ps}</span><span></span></div>`; }
+      return `<div class="wsign${b.left?' l':''}"><span>ลงชื่อ</span><span class="wdots"></span><span>${esc(b.role||'')}</span><span></span><span class="wsc">${nm}</span><span></span><span></span><span class="wsc">${ps}</span><span></span>${(b.extra||[]).map(x=>`<span></span><span class="wsc">${esc(x)}</span><span></span>`).join('')}</div>`; }
     case 'memohead': return `<div class="wmh"><img src="garuda.png" alt=""><div>บันทึกข้อความ</div></div>`;
     case 'mrow': return `<div class="wmrow${b.plain?' plain':''}">${b.parts.map(([l,v])=>`<span class="wml">${esc(l)}</span><span class="wmv">${esc(v)}</span>`).join('')}</div>`;
     case 'mp': return `<div class="wmp">${esc(b.t)}</div>`;
   }
-  return '';
+  return typeof apBlockHTML==='function'?apBlockHTML(b):'';
 }
 
 /* ---------- กระจายบรรทัดแบบไทย (Thai Distributed) ให้ชิดกั้นหลัง ---------- */
@@ -661,7 +661,7 @@ function wrPaginate(sections){
   for(const sec of sections){
     const W=sec.land?1123:794, H=sec.land?794:1123, m=sec.m;
     const newPage=()=>{ const pg=document.createElement('div'); pg.className='pg paper wpage'+(sec.memo?' memo':''); pg.style.cssText=`width:${W}px;height:${H}px;padding:${m.t}px ${m.r}px ${m.b}px ${m.l}px`;
-      const c=document.createElement('div'); c.className='pgc'; c.style.height=(H-m.t-m.b)+'px'; pg.appendChild(c); host.appendChild(pg); pages.push({el:pg,land:!!sec.land}); cur=c; };
+      const c=document.createElement('div'); c.className='pgc'; c.style.height=(H-m.t-m.b)+'px'; pg.appendChild(c); host.appendChild(pg); pages.push({el:pg,land:!!sec.land,sec}); cur=c; };
     const over=()=>cur.scrollHeight>cur.clientHeight+1;
     newPage();
     const place=b=>{
@@ -682,10 +682,13 @@ function wrPaginate(sections){
           const head=el.tHead, cg=el.querySelector('colgroup'), rows=[...el.tBodies[0].rows]; let tb;
           const start=()=>{ const tt=document.createElement('table'); tt.className=el.className; tt.style.cssText=el.style.cssText; tt.appendChild(cg.cloneNode(true)); tt.appendChild(head.cloneNode(true)); tb=document.createElement('tbody'); tt.appendChild(tb); cur.appendChild(tt); return tt; };
           let tt=start();
+          // แถวหัวข้อย่อย (เซลล์เดียวคร่อมทุกคอลัมน์) ต้องไปหน้าเดียวกับแถวถัดไป
+          const isSec=x=>x&&x.cells.length===1&&x.cells[0].colSpan>1;
           for(const r of rows){ tb.appendChild(r); if(over()){ tb.removeChild(r);
+            const moved=[]; while(tb.rows.length && isSec(tb.rows[tb.rows.length-1])) moved.unshift(tb.removeChild(tb.rows[tb.rows.length-1]));
             if(!tb.rows.length){ cur.removeChild(tt); const carry=[]; let pv=cur.lastElementChild; while(pv&&pv.classList.contains('kn')){ carry.unshift(pv); pv=pv.previousElementSibling; } newPage(); carry.forEach(c=>cur.appendChild(c)); }
             else newPage();
-            tt=start(); tb.appendChild(r); } }
+            tt=start(); moved.forEach(m=>tb.appendChild(m)); tb.appendChild(r); } }
           continue;
         }
         cur.appendChild(el); if(el.matches(WR_JUST)) wrJustify(el);
@@ -718,7 +721,7 @@ async function wrBuildPdf(P, onProgress=()=>{}){
 }
 
 /* ---------- Word (.docx) ---------- */
-async function wrDocx(P, filename){
+async function wrDocx(P, filename, opt={}){
   if(!window.docx) await loadScript(DOCX_URL);
   const D=window.docx, F='TH SarabunPSK';
   const R=(text,o={})=>new D.TextRun({text:String(text??''),bold:o.b,size:o.sz||32,font:F,color:o.color,italics:o.i});
@@ -726,13 +729,15 @@ async function wrDocx(P, filename){
   const thin={style:D.BorderStyle.SINGLE,size:4,color:'000000'}, none={style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
   const fill={gray:'D9D9D9',green:'E2EFDA',peach:'FBE4D5'};
   let garuda=null; try{ garuda=new Uint8Array(await (await fetch('garuda.png')).arrayBuffer()); }catch(e){}
-  const secs=wrDoc(P);
+  const secs=opt.secs||wrDoc(P);
   const AL={c:D.AlignmentType.CENTER,r:D.AlignmentType.RIGHT,l:D.AlignmentType.LEFT};
   const out=secs.map(sec=>{
     const pw=sec.land?16838:11906, ph=sec.land?11906:16838, m=sec.m, cwid=pw-tw(m.l/CM)-tw(m.r/CM);
     const ch=[];
-    let FK=false;
-    const para=(runs,o={})=>new D.Paragraph({children:runs,alignment:o.al,keepNext:!!(o.kn||FK),keepLines:true,pageBreakBefore:o.pb,
+    let FK=false, BM=null, PB=false;
+    const pb1=()=>{ const v=PB; PB=false; return v; };
+    const bm=runs=>{ if(!BM) return runs; const id=BM; BM=null; return [new D.Bookmark({id,children:runs})]; };
+    const para=(runs,o={})=>new D.Paragraph({children:bm(runs),alignment:o.al,keepNext:!!(o.kn||FK),keepLines:true,pageBreakBefore:!!(o.pb||pb1()),
       indent:{left:o.left||0,firstLine:o.first,hanging:o.hang},spacing:{before:o.before||0,after:o.after||0},shading:o.fill?{type:D.ShadingType.CLEAR,color:'auto',fill:o.fill}:undefined,tabStops:o.tabs});
     const emit=b=>{
       switch(b.k){
@@ -747,8 +752,8 @@ async function wrDocx(P, filename){
         case 'radio': b.items.forEach(([on,t])=>ch.push(para([R(on?'☑ ':'☐ '),R(t)],{left:200}))); break;
         case 'sq': ch.push(para([R('■ '+b.t,{b:1})],{kn:1,before:60})); break;
         case 'lines': b.items.forEach(x=>ch.push(para([R(x.t,{b:x.b})],{left:tw(0.75*(x.lv||0)),al:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED}))); break;
-        case 'h': ch.push(para([R(b.t,{b:1})],{left:tw(0.75*(b.lv||0)),kn:1,before:b.nb?0:80})); break;
-        case 'p': ch.push(new D.Paragraph({children:[R(b.t)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(1.25)}})); break;
+        case 'h': ch.push(para([R(b.t,{b:1})],{left:tw(0.75*(b.lv||0)),kn:1,before:b.nb?0:80,pb:b.pb})); break;
+        case 'p': ch.push(new D.Paragraph({children:bm([R(b.t)]),pageBreakBefore:pb1()||undefined,alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(1.25)}})); break;
         case 'mp': ch.push(new D.Paragraph({children:[R(b.t)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(2.5)},spacing:{before:120}})); break;
         case 'note': ch.push(para([R(b.t)],{before:80})); break;
         case 'gap': for(let i=0;i<(b.n||1);i++) ch.push(para([R('')])); break;
@@ -773,6 +778,7 @@ async function wrDocx(P, filename){
             tabStops:[{type:D.TabStopType.LEFT,position:X2,leader:'dot'}]}));
           ch.push(ctr(`(${b.name||'..............................................'})`));
           ch.push(ctr(b.pos||'ตำแหน่ง.......................................'));
+          (b.extra||[]).forEach(x=>ch.push(ctr(x)));
           break; }
         case 'memohead': ch.push(new D.Table({width:{size:cwid,type:D.WidthType.DXA},columnWidths:[tw(2.5),cwid-tw(5),tw(2.5)],
             borders:{top:none,bottom:none,left:none,right:none,insideHorizontal:none,insideVertical:none},
@@ -781,13 +787,17 @@ async function wrDocx(P, filename){
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},verticalAlign:D.VerticalAlign.BOTTOM,children:[para([R('บันทึกข้อความ',{b:1,sz:58})],{al:D.AlignmentType.CENTER})]}),
               new D.TableCell({borders:{top:none,bottom:none,left:none,right:none},children:[para([R('')])]})]})]})); break;
         case 'mrow': ch.push(para(b.parts.flatMap(([l,v],i)=>[R((i?'     ':'')+l+'  ',{b:1,sz:b.plain?32:40}),R(v)]),{before:60})); break;
+        case 'tocmark': BM=b.id||null; break;
+        case 'pbreak': PB=true; break;
+        default: if(typeof apDocxBlock==='function') apDocxBlock(b,{D,R,para,tw,thin,none,AL,cwid,ch,emit,F});
       }
     };
     sec.blocks.forEach(emit);
     return {properties:{page:{size:{width:11906,height:16838,orientation:sec.land?D.PageOrientation.LANDSCAPE:D.PageOrientation.PORTRAIT},
-      margin:{top:tw(m.t/CM),bottom:tw(m.b/CM),left:tw(m.l/CM),right:tw(m.r/CM)}}},children:ch};
+      margin:{top:tw(m.t/CM),bottom:tw(m.b/CM),left:tw(m.l/CM),right:tw(m.r/CM),header:tw(1.2)},...(opt.pageProps?opt.pageProps(sec):{})},
+      ...(opt.secProps?opt.secProps(sec,{D,R,F,tw}):{})},children:ch};
   });
-  const doc=new D.Document({creator:S.settings.org,title:filename,styles:{default:{document:{run:{font:F,size:32}}}},sections:out});
+  const doc=new D.Document({creator:S.settings.org,title:filename,styles:{default:{document:{run:{font:F,size:32}}}},features:opt.features,sections:out});
   const blob=await D.Packer.toBlob(doc);
   await download(blob, filename+'.docx');
 }

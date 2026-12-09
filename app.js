@@ -5,7 +5,7 @@
    ===================================================================== */
 const PAGE_MODE = window.APP_MODE || 'learner';
 let MODE = PAGE_MODE;
-const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf','write','wpdf'];
+const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf','write','wpdf','aplan','apdata'];
 const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
 const DOCX_URL = 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js';
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -381,6 +381,8 @@ class LocalStore{
   async saveYears(list){ this.mem.years=list; this.persist(); }
   async saveClasses(list){ this.mem.classes=list; this.persist(); }
   async saveSettings(s){ this.mem.settings=s; this.persist(); }
+  async getPlanData(){ this.reloadMem(); return this.mem.plandata?JSON.parse(JSON.stringify(this.mem.plandata)):null; }
+  async savePlanData(d){ this.mem.plandata=d?JSON.parse(JSON.stringify(d)):null; this.persist(); }
   // โครงการที่เขียน (แบบ กผ-04)
   async listProposals(){ this.reloadMem(); return Object.values(this.mem.proposals||{}).map(x=>({...x})); }
   async getProposal(id){ this.reloadMem(); const p=(this.mem.proposals||{})[id]; return p?JSON.parse(JSON.stringify(p)):null; }
@@ -634,6 +636,9 @@ class FireStore{
   async deletePhoto(pid,id){ await this.r.del(`projects/${pid}/photos/${id}`); }
   async getSettings(){ try{ const d=await this.cached('settings/main',600000,()=>this.r.get('settings/main')); return {...DEFAULT_SETTINGS, ...(d||{}), id:undefined}; }catch(e){ return {...DEFAULT_SETTINGS}; } }
   async saveSettings(s){ await this.r.set('settings/main', s); }
+  // ข้อมูลบทที่ 1–2 ของแผนปฏิบัติการ (Firestore ไม่รองรับ array ซ้อน จึงเก็บเป็น JSON)
+  async getPlanData(){ const d=await this.cached('settings/plandata',60000,()=>this.r.get('settings/plandata')); try{ return d?.json?JSON.parse(d.json):null; }catch(e){ return null; } }
+  async savePlanData(d){ if(d) await this.r.set('settings/plandata',{json:JSON.stringify(d),updatedAt:Date.now()}); else await this.r.del('settings/plandata').catch(()=>{}); }
   async getYears(){ try{ const d=await this.cached('meta/years',600000,()=>this.r.get('meta/years')); return d?.list||[]; }catch(e){ return []; } }
   async saveYears(list){ await this.r.set('meta/years',{list}); }
   async getClasses(){ try{ const d=await this.cached('meta/classes',600000,()=>this.r.get('meta/classes', this.auth?.currentUser?undefined:null)); return d ? d.list||[] : DEFAULT_CLASSES; }catch(e){ return DEFAULT_CLASSES; } }
@@ -867,7 +872,7 @@ function drawHeader(){
     <nav>${S.user?`<span class="who">👤 ${esc(S.user.name)}${isAdmin()?' (ผู้ดูแล)':''}</span><a href="#password">🔑 เปลี่ยนรหัสผ่าน</a><button id="logoutBtn">ออกจากระบบ</button>`:''}
       ${!S.firebase?'<span class="badge">โหมดทดลอง</span>':''}</nav>`;
   if(S.user){
-    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
+    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
     mb.style.display=''; markMenu();
   }
   if($('#logoutBtn')) $('#logoutBtn').onclick=async()=>{ await S.store.logout(); S.user=null; drawHeader(); location.hash='login'; route(); };
@@ -875,7 +880,7 @@ function drawHeader(){
 
 function markMenu(){
   const v=(location.hash.slice(1).split('-')[0])||'home';
-  const map={p:'home',edit:'home',r:'home',test:'home',sumpdf:'summary',wpdf:'write'};
+  const map={p:'home',edit:'home',r:'home',test:'home',sumpdf:'summary',wpdf:'write',apdata:'aplan'};
   $$('#menubar a').forEach(a=>a.classList.toggle('on', a.dataset.v===(map[v]||v)));
 }
 async function route(){
@@ -909,6 +914,8 @@ async function route(){
     if(view==='sumpdf') return await renderSummaryPdf(id);
     if(view==='write' && typeof renderWriter==='function') return await renderWriter(id);
     if(view==='wpdf' && typeof renderWriterPdf==='function') return await renderWriterPdf(id);
+    if(view==='aplan' && typeof renderPlan==='function') return await renderPlan();
+    if(view==='apdata' && typeof renderPlanData==='function') return await renderPlanData();
     return await renderHome();
   }catch(e){
     console.error(e);
