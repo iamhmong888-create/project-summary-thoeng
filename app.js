@@ -1224,56 +1224,73 @@ async function renderStaff(){
 /* ------------------------------------------------------------------ */
 /* สรุปรายปีงบประมาณ (แอดมิน)                                          */
 /* ------------------------------------------------------------------ */
+const PT_ORDER=['life','self','quality','staff'];
+const PT_NAMES={life:'โครงการ การเรียนรู้ตลอดชีวิต',self:'โครงการ การเรียนรู้เพื่อพัฒนาตนเอง',quality:'โครงการ การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'โครงการ พัฒนาบุคลากร'};
+const ptName=k=>PT_NAMES[k]||PT_NAMES.quality;
+const ptShort=k=>({life:'การเรียนรู้ตลอดชีวิต',self:'การเรียนรู้เพื่อพัฒนาตนเอง',quality:'การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'พัฒนาบุคลากร'})[k]||'การเรียนรู้เพื่อคุณวุฒิตามระดับ';
+// ประเภทโครงการ: ใช้ค่าที่ตั้งไว้ → ค่าจากโครงการที่เขียนไว้ → โครงการเดิม (ไม่มีประเภท) ถือเป็นคุณวุฒิตามระดับ
+function projPtype(p, propT){ const t=p.ptype||(p.proposalId&&propT?.get(p.proposalId))||'quality'; return PT_ORDER.includes(t)?t:'quality'; }
 async function renderSummary(){
   app.innerHTML='<div class="empty">กำลังรวบรวมข้อมูลทุกโครงการ…</div>';
   const ps=await S.store.listProjects();
   const years=yearList(await S.store.getYears(), ps);
   let fy = S.sfy ?? (years.includes(String(currentFY()))?String(currentFY()):years[0]);
+  let ty = S.stype ?? '';
+  const props=await S.store.listProposals().catch(()=>[]); const propT=new Map(props.map(x=>[x.id,x.ptype]));
+  ps.forEach(p=>{ p._pt=projPtype(p,propT); });
   const detail=new Map();
   await Promise.all(ps.map(async p=>{
     const [resps,trows]=await Promise.all([S.store.listResponses(p.id),S.store.listTests(p.id)]);
     detail.set(p.id,{st:computeStats(p,resps),ts:testStats(p,trows)});
   }));
   const draw=()=>{
-    const rows=ps.filter(p=>!fy||String(p.fiscalYear)===fy).sort((a,b)=>String(a.startDate||'9').localeCompare(String(b.startDate||'9')));
+    const fyRows=ps.filter(p=>!fy||String(p.fiscalYear)===fy);
+    const rows=fyRows.filter(p=>!ty||p._pt===ty).sort((a,b)=>(PT_ORDER.indexOf(a._pt)-PT_ORDER.indexOf(b._pt))||String(a.startDate||'9').localeCompare(String(b.startDate||'9')));
     const D=p=>detail.get(p.id);
     const tot={n:rows.length, people:0, target:0, bp:0, bs:0, sat:[], pre:[], post:[]};
     rows.forEach(p=>{ const d=D(p); tot.people+=d.st.actual; tot.target+=num(p.targetQty); tot.bp+=num(p.budgetPlanned); tot.bs+=num(p.budgetSpent);
       if(d.st.n) tot.sat.push(d.st.overall.mean); if(d.ts.has){ if(d.ts.pre.length) tot.pre.push(d.ts.preS.pm); if(d.ts.post.length) tot.post.push(d.ts.postS.pm); } });
     const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
     const satAvg=avg(tot.sat), preAvg=avg(tot.pre), postAvg=avg(tot.post);
-    S.summaryRows=rows.map((p,i)=>{ const d=D(p); return {i:i+1,p,d}; }); S.summaryTot={...tot,satAvg,preAvg,postAvg,fy};
+    S.summaryRows=rows.map((p,i)=>{ const d=D(p); return {i:i+1,p,d}; }); S.summaryTot={...tot,satAvg,preAvg,postAvg,fy,ty};
     app.innerHTML=`<div class="row" style="margin-bottom:10px"><h1>สรุปรายปีงบประมาณ</h1><span class="spacer"></span><a class="btn" href="#sumpdf-${esc(fy||'all')}">📄 ดู / พิมพ์ PDF</a><button class="btn ghost" id="xls">⬇ ดาวน์โหลด Excel</button></div>
-      <div style="margin-bottom:14px">${yearPills(years, fy)}</div>
+      <div style="margin-bottom:10px">${yearPills(years, fy)}</div>
+      <div class="tabs" id="tyTabs" style="margin-bottom:14px"><button type="button" class="btn sm ${ty?'ghost':''}" data-t="">รวมทุกประเภท (${fyRows.length})</button>${PT_ORDER.map(k=>`<button type="button" class="btn sm ${ty===k?'':'ghost'}" data-t="${k}">${esc(ptShort(k))} (${fyRows.filter(p=>p._pt===k).length})</button>`).join('')}</div>
       <div class="grid g4" style="margin-bottom:16px">
-        <div class="stat"><div class="k">จำนวนโครงการ</div><div class="v">${tot.n}</div><div class="s">${fy?'ปีงบประมาณ '+esc(fy):'ทุกปีงบประมาณ'}</div></div>
+        <div class="stat"><div class="k">จำนวนโครงการ</div><div class="v">${tot.n}</div><div class="s">${fy?'ปีงบประมาณ '+esc(fy):'ทุกปีงบประมาณ'}${ty?' · '+esc(ptShort(ty)):''}</div></div>
         <div class="stat"><div class="k">ผู้เข้าร่วมโครงการ</div><div class="v">${tot.people.toLocaleString('th-TH')} คน</div><div class="s">${tot.target?`จากเป้าหมาย ${tot.target.toLocaleString('th-TH')} คน (ร้อยละ ${f2(pct(tot.people,tot.target))})`:'ยังไม่กำหนดเป้าหมาย'}</div></div>
         <div class="stat"><div class="k">งบประมาณที่ใช้</div><div class="v">${money(tot.bs)}</div><div class="s">จากที่ได้รับ ${money(tot.bp)} บาท (ร้อยละ ${f2(pct(tot.bs,tot.bp))}) · คงเหลือ ${money(tot.bp-tot.bs)}</div></div>
         <div class="stat"><div class="k">ความพึงพอใจเฉลี่ย</div><div class="v">${satAvg!=null?f2(satAvg):'–'}</div><div class="s">${satAvg!=null?'ระดับ'+level(satAvg):'ยังไม่มีผลประเมิน'}${preAvg!=null||postAvg!=null?` · คะแนนสอบเฉลี่ย ร้อยละ ${preAvg!=null?f2(preAvg):'-'} → ${postAvg!=null?f2(postAvg):'-'}`:''}</div></div>
       </div>
-      <div class="card" style="overflow-x:auto"><h2>รายละเอียดแต่ละโครงการ</h2>
+      ${!ty&&fyRows.length?`<div class="card" style="overflow-x:auto"><h2>สรุปแยกตามประเภทโครงการ</h2><table class="t"><thead><tr><th>ประเภทโครงการ</th><th class="num">จำนวนโครงการ</th><th class="num">ผู้เข้าร่วม (คน)</th><th class="num">งบได้รับ</th><th class="num">ใช้จริง</th><th class="num">พึงพอใจ x̄</th></tr></thead><tbody>
+        ${PT_ORDER.map(k=>{ const r=fyRows.filter(p=>p._pt===k); const sat=r.map(p=>D(p)).filter(d=>d.st.n).map(d=>d.st.overall.mean); const sa=avg(sat);
+          return `<tr class="link" data-t="${k}"><td>${esc(ptName(k))}</td><td class="num">${r.length}</td><td class="num">${r.reduce((a,p)=>a+D(p).st.actual,0)}${r.reduce((a,p)=>a+num(p.targetQty),0)?' / '+r.reduce((a,p)=>a+num(p.targetQty),0):''}</td><td class="num">${money(r.reduce((a,p)=>a+num(p.budgetPlanned),0))}</td><td class="num">${money(r.reduce((a,p)=>a+num(p.budgetSpent),0))}</td><td class="num">${sa!=null?f2(sa):'-'}</td></tr>`; }).join('')}
+        <tr class="tot"><td>รวม</td><td class="num">${tot.n}</td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td></tr></tbody></table>
+        <div class="muted small" style="margin-top:6px">คลิกที่ประเภทเพื่อดูเฉพาะโครงการประเภทนั้น</div></div>`:''}
+      <div class="card" style="overflow-x:auto"><h2>รายละเอียดแต่ละโครงการ${ty?' — '+esc(ptName(ty)):''}</h2>
       ${rows.length?`<table class="t"><thead><tr><th class="c">ที่</th><th style="min-width:220px">โครงการ</th><th style="min-width:130px">วันที่</th><th>สถานที่</th><th>ผู้รับผิดชอบ</th><th class="num">ผู้เข้าร่วม (คน)</th><th class="num">งบได้รับ</th><th class="num">ใช้จริง</th><th class="num">พึงพอใจ x̄</th><th class="num">สอบ ก่อน→หลัง (%)</th></tr></thead><tbody>
-        ${S.summaryRows.map(({i,p,d})=>`<tr class="link" data-id="${esc(p.id)}"><td class="c">${i}</td><td><b>${esc(p.name)}</b></td>
+        ${S.summaryRows.map(({i,p,d})=>`<tr class="link" data-id="${esc(p.id)}"><td class="c">${i}</td><td><b>${esc(p.name)}</b>${ty?'':`<div class="muted small">${esc(ptShort(p._pt))}</div>`}</td>
           <td class="small">${esc(dateOnly(p).replace(/^วันที่ /,''))}</td><td class="small">${esc(p.location||'-')}</td><td class="small">${esc(p.responsible||'-')}</td>
           <td class="num">${d.st.actual}${num(p.targetQty)?` / ${num(p.targetQty)}`:''}</td><td class="num">${money(p.budgetPlanned)}</td><td class="num">${money(p.budgetSpent)}</td>
           <td class="num">${d.st.n?f2(d.st.overall.mean):'-'}</td><td class="num">${d.ts.has?`${d.ts.pre.length?f2(d.ts.preS.pm):'-'} → ${d.ts.post.length?f2(d.ts.postS.pm):'-'}`:'-'}</td></tr>`).join('')}
         <tr class="tot"><td></td><td>รวม ${tot.n} โครงการ</td><td></td><td></td><td></td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td><td></td></tr>
       </tbody></table>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
     $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; draw(); });
+    $$('#tyTabs [data-t], tr.link[data-t]').forEach(b=>b.onclick=()=>{ ty=b.dataset.t; S.stype=ty; draw(); });
     if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; draw(); } };
-    $$('tr.link').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
+    $$('tr.link[data-id]').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
     $('#xls').onclick=async()=>{
       try{
         if(!window.XLSX) await loadScript(XLSX_URL);
-        const head=['ที่','โครงการ','ปีงบประมาณ','วันที่','สถานที่','ผู้รับผิดชอบ','เป้าหมาย (คน)','ผู้เข้าร่วม (คน)','งบได้รับ (บาท)','ใช้จริง (บาท)','ความพึงพอใจ (x̄)','ระดับ','ก่อนเรียน (%)','หลังเรียน (%)'];
-        const data=S.summaryRows.map(({i,p,d})=>[i,p.name,p.fiscalYear,dateOnly(p).replace(/^วันที่ /,''),p.location||'',p.responsible||'',num(p.targetQty)||'',d.st.actual,num(p.budgetPlanned),num(p.budgetSpent),
+        const head=['ที่','โครงการ','ประเภทโครงการ','ปีงบประมาณ','วันที่','สถานที่','ผู้รับผิดชอบ','เป้าหมาย (คน)','ผู้เข้าร่วม (คน)','งบได้รับ (บาท)','ใช้จริง (บาท)','ความพึงพอใจ (x̄)','ระดับ','ก่อนเรียน (%)','หลังเรียน (%)'];
+        const data=S.summaryRows.map(({i,p,d})=>[i,p.name,ptName(p._pt),p.fiscalYear,dateOnly(p).replace(/^วันที่ /,''),p.location||'',p.responsible||'',num(p.targetQty)||'',d.st.actual,num(p.budgetPlanned),num(p.budgetSpent),
           d.st.n?+f2(d.st.overall.mean):'',d.st.n?d.st.overall.lvl:'',d.ts.has&&d.ts.pre.length?+f2(d.ts.preS.pm):'',d.ts.has&&d.ts.post.length?+f2(d.ts.postS.pm):'']);
-        data.push(['','รวม','','','','',tot.target||'',tot.people,tot.bp,tot.bs,satAvg!=null?+f2(satAvg):'','','','']);
-        const ws=XLSX.utils.aoa_to_sheet([[`สรุปผลการดำเนินโครงการ ${fy?'ปีงบประมาณ '+fy:'ทุกปีงบประมาณ'} — ${S.settings.org}`],[],head,...data]);
-        ws['!cols']=[6,50,10,30,36,26,10,10,14,14,12,10,10,10].map(w=>({wch:w}));
+        data.push(['','รวม','','','','','',tot.target||'',tot.people,tot.bp,tot.bs,satAvg!=null?+f2(satAvg):'','','','']);
+        const ws=XLSX.utils.aoa_to_sheet([[`สรุปผลการดำเนินโครงการ${ty?' '+ptName(ty).replace(/^โครงการ /,''):''} ${fy?'ปีงบประมาณ '+fy:'ทุกปีงบประมาณ'} — ${S.settings.org}`],[],head,...data]);
+        ws['!cols']=[6,50,30,10,30,36,26,10,10,14,14,12,10,10,10].map(w=>({wch:w}));
         const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,fy?'ปีงบ '+fy:'ทุกปี');
         const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
-        await download(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`สรุปโครงการ_${fy||'ทุกปี'}.xlsx`);
+        await download(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`สรุปโครงการ_${fy||'ทุกปี'}${ty?'_'+ptShort(ty):''}.xlsx`);
       }catch(e){ toast('สร้างไฟล์ไม่สำเร็จ: '+e.message); }
     };
   };
@@ -1282,10 +1299,11 @@ async function renderSummary(){
 
 async function renderSummaryPdf(fyKey){
   const fy=fyKey==='all'?'':fyKey;
-  if(!S.summaryRows || (S.summaryTot?.fy||'')!==fy){ S.sfy=fy; await renderSummary(); }
+  if(!S.summaryRows || (S.summaryTot?.fy||'')!==fy || (S.summaryTot?.ty||'')!==(S.stype||'')){ S.sfy=fy; await renderSummary(); }
   const rows=S.summaryRows, t=S.summaryTot;
   const B=[
     {k:'title',text:'สรุปผลการดำเนินโครงการ'+(fy?' ประจำปีงบประมาณ '+fy:''),size:20},
+    ...(t.ty?[{k:'title',text:ptName(t.ty),size:17}]:[]),
     {k:'title',text:S.settings.org,size:17},
     {k:'space',n:1},
     {k:'raw',html:`<p class="rp-p">จำนวนโครงการทั้งหมด ${t.n} โครงการ มีผู้เข้าร่วมโครงการรวม ${t.people.toLocaleString('th-TH')} คน${t.target?` จากเป้าหมาย ${t.target.toLocaleString('th-TH')} คน คิดเป็นร้อยละ ${f2(pct(t.people,t.target))}`:''} ได้รับงบประมาณรวม ${money(t.bp)} บาท ใช้จ่ายจริง ${money(t.bs)} บาท คิดเป็นร้อยละ ${f2(pct(t.bs,t.bp))} คงเหลือ ${money(t.bp-t.bs)} บาท${t.satAvg!=null?` ความพึงพอใจเฉลี่ยของผู้เข้าร่วมทุกโครงการอยู่ในระดับ${level(t.satAvg)} (x̄ = ${f2(t.satAvg)})`:''}</p>`},
@@ -1295,7 +1313,7 @@ async function renderSummaryPdf(fyKey){
         ['','รวม '+t.n+' โครงการ','','','',`${t.people}${t.target?' / '+t.target:''}`,money(t.bp),money(t.bs),t.satAvg!=null?f2(t.satAvg):'-']],
       bold:[rows.length]}
   ];
-  await renderPdfView({back:'#summary', backText:'กลับไปหน้าสรุปรายปี', B, opt:{landscape:true}, fname:'สรุปโครงการ_'+(fy||'ทุกปี')});
+  await renderPdfView({back:'#summary', backText:'กลับไปหน้าสรุปรายปี', B, opt:{landscape:true}, fname:'สรุปโครงการ_'+(fy||'ทุกปี')+(t.ty?'_'+ptShort(t.ty):'')});
 }
 
 /* ------------------------------------------------------------------ */
@@ -1476,6 +1494,7 @@ async function renderEdit(id){
   if(id && !p) throw new Error('ไม่พบโครงการนี้');
   let hasResp=false;
   if(p){ hasResp=(await S.store.listResponses(id)).length>0; }
+  if(p?.proposalId && !p.ptype){ try{ const pr=await S.store.getProposal(p.proposalId); if(pr?.ptype) p.ptype=pr.ptype; }catch(e){} }
   const years=yearList(await S.store.getYears(), await S.store.listProjects());
   const pre=S.prefill; S.prefill=null;
   p = p || pre && {...pre, items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
@@ -1491,6 +1510,7 @@ async function renderEdit(id){
       <label>ชื่อโครงการ *</label><input type="text" name="name" value="${v('name')}" required placeholder="เช่น โครงการอบรมอาชีพการทำไม้กวาดดอกหญ้า">
       <div class="grid g2">
         <div><label>ปีงบประมาณ</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select name="fiscalYear" id="fySel">${fyOptions(years, p.fiscalYear)}</select>${S.user?'<button type="button" class="btn ghost sm" id="addY" title="เพิ่มปีงบประมาณ" style="white-space:nowrap">+ ปี</button>':''}</div></div>
+        <div><label>ประเภทโครงการ</label>${p.proposalId?`<select disabled title="ตั้งจากหน้าเขียนโครงการ"><option>${esc(ptName(p.ptype))}</option></select>`:`<select name="ptype">${PT_ORDER.map(k=>`<option value="${k}" ${projPtype(p)===k?'selected':''}>${esc(ptName(k))}</option>`).join('')}</select>`}</div>
         <div><label>ผู้รับผิดชอบโครงการ</label><input type="text" name="responsible" value="${v('responsible')}" placeholder="ชื่อ-สกุล"></div>
         <div><label>ตำแหน่งผู้รับผิดชอบ</label><input type="text" name="responsiblePos" value="${v('responsiblePos')}"></div>
       </div>
@@ -1550,6 +1570,7 @@ async function renderEdit(id){
   $('#pf').onsubmit=async e=>{
     e.preventDefault(); const f=e.target; const fd=new FormData(f);
     const data={...p}; for(const [k,val] of fd.entries()) if(k!=='items'&&k!=='surveyOpen') data[k]=String(val).trim();
+    if(data.ptype && data.ptype!==projPtype(p)) data.showLearner=data.ptype==='quality';
     data.items=parseItems(fd.get('items')); data.surveyOpen=f.surveyOpen.checked;
     if(!data.items.some(i=>i.t==='q')){ toast('ต้องมีข้อคำถามอย่างน้อย 1 ข้อ'); return; }
     $('#saveBtn').disabled=true;

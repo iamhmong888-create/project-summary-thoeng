@@ -333,7 +333,7 @@ const wrTG=P=>P.tg||wrDefTG(P,wrCat(P.cat));
 async function wrSyncProject(P){
   let pr=P.projectId?await S.store.getProject(P.projectId).catch(()=>null):null;
   const always={name:wrFull(P.name),fiscalYear:String(P.fy),targetGroup:wrTG(P),targetQty:String(P.n||''),startDate:P.start||'',endDate:P.end||'',
-    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||'',proposalId:P.id,showLearner:P.ptype==='quality'};
+    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||'',proposalId:P.id,ptype:P.ptype||'quality',showLearner:P.ptype==='quality'};
   const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
   if(pr){ Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]) pr[k]=v; }
   else pr={...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
@@ -812,7 +812,7 @@ async function renderWriter(id){
   app.innerHTML=`<div class="row" style="margin-bottom:12px"><h1 style="margin:0">📝 เขียนโครงการ</h1><span class="spacer"></span><a class="btn" href="#write-new">+ เขียนโครงการใหม่</a></div>
     <p class="muted" style="margin-top:0">พิมพ์ชื่อโครงการ แล้วให้ระบบวิเคราะห์และเขียนเนื้อหาตามแบบ กผ-04 (จ) ให้ แก้ไขได้ทุกช่อง ดาวน์โหลดเป็น PDF หรือ Word และสั่งพิมพ์ได้ทันที</p>
     ${list.length?`<div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>ชื่อโครงการ</th><th>ประเภท</th><th>ปีงบประมาณ</th><th>ผู้รับผิดชอบ</th><th>แก้ไขล่าสุด</th><th></th></tr></thead><tbody>
-      ${list.map(p=>`<tr><td><a href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
+      ${list.map(p=>`<tr><td><a class="nolink" href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
         <td style="white-space:nowrap"><a class="btn ghost sm" href="#wpdf-${esc(p.id)}">📄 PDF</a> ${(isAdmin()||p.owner===S.user.email)?`<button class="btn ghost sm danger" data-del="${esc(p.id)}">ลบ</button>`:''}</td></tr>`).join('')}
       </tbody></table></div>`:`<div class="card empty">ยังไม่มีโครงการที่เขียนไว้ — กด “+ เขียนโครงการใหม่” เพื่อเริ่ม</div>`}`;
   $$('[data-del]').forEach(b=>b.onclick=async()=>{ if(!await ask('ลบโครงการที่เขียนไว้นี้?','ลบ')) return; await S.store.deleteProposal(b.dataset.del); toast('ลบแล้ว'); renderWriter(); });
