@@ -888,6 +888,8 @@ async function route(){
   markMenu();
   const i=h.indexOf('-'); const view=i<0?h:h.slice(0,i); const id=i<0?'':h.slice(i+1);
   if(S.unsub){ try{ S.unsub(); }catch(e){} S.unsub=null; } S.watchPid=null; window.onbeforeunload=null;
+  document.getElementById('app')?.classList.toggle('wide', view==='summary');
+  { const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); }
   window.scrollTo(0,0);
   const want = PAGE_MODE==='admin' || ADMIN_VIEWS.includes(view) ? 'admin' : (['pre','post','sat'].includes(view) && MODE==='admin' ? 'admin' : 'learner');
   if(want!==MODE){ MODE=want; if(MODE==='admin' && !S.user){ S.user=await S.store.currentUser(); if(S.user) S.settings=await S.store.getSettings(); } drawHeader(); }
@@ -1276,6 +1278,7 @@ async function renderSummary(){
         <tr class="tot"><td></td><td>รวม ${tot.n} โครงการ</td><td></td><td></td><td></td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td><td></td></tr>
       </tbody></table></div>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
     $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; draw(); });
+    { const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); }
     $$('#tyTabs [data-t], tr.link[data-t]').forEach(b=>b.onclick=()=>{ ty=b.dataset.t; S.stype=ty; draw(); });
     if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; draw(); } };
     $$('tr.link[data-id]').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
@@ -2205,3 +2208,5 @@ async function renderReport(id){
 }
 
 boot();
+
+window.addEventListener('resize',()=>{ const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); });
