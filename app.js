@@ -1267,14 +1267,14 @@ async function renderSummary(){
           return `<tr class="link" data-t="${k}"><td>${esc(ptName(k))}</td><td class="num">${r.length}</td><td class="num">${r.reduce((a,p)=>a+D(p).st.actual,0)}${r.reduce((a,p)=>a+num(p.targetQty),0)?' / '+r.reduce((a,p)=>a+num(p.targetQty),0):''}</td><td class="num">${money(r.reduce((a,p)=>a+num(p.budgetPlanned),0))}</td><td class="num">${money(r.reduce((a,p)=>a+num(p.budgetSpent),0))}</td><td class="num">${sa!=null?f2(sa):'-'}</td></tr>`; }).join('')}
         <tr class="tot"><td>รวม</td><td class="num">${tot.n}</td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td></tr></tbody></table>
         <div class="muted small" style="margin-top:6px">คลิกที่ประเภทเพื่อดูเฉพาะโครงการประเภทนั้น</div></div>`:''}
-      <div class="card" style="overflow-x:auto"><h2>รายละเอียดแต่ละโครงการ${ty?' — '+esc(ptName(ty)):''}</h2>
-      ${rows.length?`<table class="t"><thead><tr><th class="c">ที่</th><th style="min-width:220px">โครงการ</th><th style="min-width:130px">วันที่</th><th>สถานที่</th><th>ผู้รับผิดชอบ</th><th class="num">ผู้เข้าร่วม (คน)</th><th class="num">งบได้รับ</th><th class="num">ใช้จริง</th><th class="num">พึงพอใจ x̄</th><th class="num">สอบ ก่อน→หลัง (%)</th></tr></thead><tbody>
+      <div class="card"><h2>รายละเอียดแต่ละโครงการ${ty?' — '+esc(ptName(ty)):''}</h2>
+      ${rows.length?`<div class="stickywrap"><table class="t sticky"><thead><tr><th class="c">ที่</th><th style="min-width:220px">โครงการ</th><th style="min-width:130px">วันที่</th><th>สถานที่</th><th style="white-space:nowrap">ผู้รับผิดชอบ</th><th class="num">ผู้เข้าร่วม (คน)</th><th class="num">งบได้รับ</th><th class="num">ใช้จริง</th><th class="num">พึงพอใจ x̄</th><th class="num">สอบ ก่อน→หลัง (%)</th></tr></thead><tbody>
         ${S.summaryRows.map(({i,p,d})=>`<tr class="link" data-id="${esc(p.id)}"><td class="c">${i}</td><td><b>${esc(p.name)}</b>${ty?'':`<div class="muted small">${esc(ptShort(p._pt))}</div>`}</td>
           <td class="small">${esc(dateOnly(p).replace(/^วันที่ /,''))}</td><td class="small">${esc(p.location||'-')}</td><td class="small">${esc(p.responsible||'-')}</td>
           <td class="num">${d.st.actual}${num(p.targetQty)?` / ${num(p.targetQty)}`:''}</td><td class="num">${money(p.budgetPlanned)}</td><td class="num">${money(p.budgetSpent)}</td>
           <td class="num">${d.st.n?f2(d.st.overall.mean):'-'}</td><td class="num">${d.ts.has?`${d.ts.pre.length?f2(d.ts.preS.pm):'-'} → ${d.ts.post.length?f2(d.ts.postS.pm):'-'}`:'-'}</td></tr>`).join('')}
         <tr class="tot"><td></td><td>รวม ${tot.n} โครงการ</td><td></td><td></td><td></td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td><td></td></tr>
-      </tbody></table>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
+      </tbody></table></div>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
     $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; draw(); });
     $$('#tyTabs [data-t], tr.link[data-t]').forEach(b=>b.onclick=()=>{ ty=b.dataset.t; S.stype=ty; draw(); });
     if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; draw(); } };

@@ -330,13 +330,19 @@ const wrPtName=t=>t==='subsidy'?'โครงการ งบอุดหนุ�
 const wrDefTG=(P,cat)=>(P.ptype==='self'||P.ptype==='life')?'ประชาชนทั่วไปในพื้นที่อำเภอเทิง':P.ptype==='staff'?'ครูและบุคลากร สกร.ระดับอำเภอเทิง':(cat?.tg||('นักศึกษา '+wrOrgShort(P.org||S.settings.org)));
 const wrTG=P=>P.tg||wrDefTG(P,wrCat(P.cat));
 /* สร้าง/อัปเดตโครงการในระบบสรุปผลจากโครงการที่เขียน (ใช้กับงบพัฒนาคุณภาพผู้เรียน) */
+const wrNormName=t=>String(t||'').replace(/["“”'‘’\s]/g,'').replace(/^โครงการ/,'');
 async function wrSyncProject(P){
   let pr=P.projectId?await S.store.getProject(P.projectId).catch(()=>null):null;
-  const always={name:wrFull(P.name),fiscalYear:String(P.fy),targetGroup:wrTG(P),targetQty:String(P.n||''),startDate:P.start||'',endDate:P.end||'',
-    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||'',proposalId:P.id,ptype:P.ptype||'quality',showLearner:P.ptype==='quality'};
+  if(!pr && !P.projectId){ // หาโครงการเดิมที่ชื่อและปีงบตรงกัน (สร้างไว้ก่อนเขียนโครงการ) — เชื่อมแทนการสร้างซ้ำ
+    const nn=wrNormName(wrFull(P.name)); const m=(await S.store.listProjects().catch(()=>[])).find(x=>!x.proposalId&&String(x.fiscalYear)===String(P.fy)&&wrNormName(x.name)===nn);
+    if(m){ pr=await S.store.getProject(m.id).catch(()=>null); if(pr) P.linkExisting=true; } }
+  const fields={name:wrFull(P.name),fiscalYear:String(P.fy),targetGroup:wrTG(P),targetQty:String(P.n||''),startDate:P.start||'',endDate:P.end||'',
+    location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||''};
+  const always={proposalId:P.id,ptype:P.ptype||'quality',showLearner:P.ptype==='quality'};
   const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
-  if(pr){ Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]) pr[k]=v; }
-  else pr={...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
+  // เชื่อมกับโครงการเดิมที่มีข้อมูลจริงอยู่แล้ว → เติมเฉพาะช่องที่ว่าง ไม่ทับวันที่/สถานที่/ชื่อที่บันทึกไว้
+  if(pr){ if(P.linkExisting) Object.assign(ifEmpty,fields); else Object.assign(pr,fields); Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]&&v) pr[k]=v; }
+  else pr={...fields,...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
     owner:P.owner||S.user.email,ownerName:P.ownerName||S.user.name,test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60}};
   return S.store.saveProject(pr);
 }
@@ -828,6 +834,7 @@ async function renderWriterEdit(id){
   P = {...wrBlank(), ...(P||{})};
   const years=yearList(await S.store.getYears().catch(()=>[]), []);
   if(!years.includes(String(P.fy))) years.unshift(String(P.fy));
+  const allProj=await S.store.listProjects().catch(()=>[]);
   S.wp=P;
   const v=k=>esc(P[k]??'');
   const I=(k,ph='',type='text',extra='')=>`<input type="${type}" data-k="${k}" value="${v(k)}" placeholder="${esc(ph)}" ${extra}>`;
@@ -843,7 +850,9 @@ async function renderWriterEdit(id){
     <div class="card wstart">
       <label>ประเภทโครงการ</label>
       <select data-k="ptype" style="max-width:420px;font-size:17px">${[...WR_PTYPES,...(P.ptype==='subsidy'?[['subsidy',wrPtName('subsidy')]]:[])].map(([k,t])=>`<option value="${k}" ${P.ptype===k?'selected':''}>${esc(t)}</option>`).join('')}</select>
-      <div class="small" id="wPt" style="margin:4px 0 10px"></div>
+      <div class="small" id="wPt" style="margin:4px 0 6px"></div>
+      <label>เชื่อมกับโครงการในระบบสรุปผล <span class="hint">(ถ้าโครงการนี้มีอยู่ในระบบสรุปผลแล้ว ให้เลือกโครงการนั้น ข้อมูลความพึงพอใจ/ทดสอบจะอยู่ที่เดียวกัน ไม่เกิดโครงการซ้ำ)</span></label>
+      <select id="wLink" style="max-width:100%;margin-bottom:10px"></select>
       <label style="font-size:18px">ชื่อโครงการ *</label>
       <input type="text" data-k="name" value="${v('name')}" placeholder="เช่น โครงการอบรมอาชีพการทำไม้กวาดดอกหญ้า" style="font-size:18px">
       <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="btn" id="wGen">✨ ให้ระบบวิเคราะห์และเขียนโครงการให้</button>
@@ -917,6 +926,13 @@ async function renderWriterEdit(id){
     <div class="row end" style="margin:14px 0 30px"><button class="btn ghost" id="wSave2">💾 บันทึก</button><button class="btn" id="wPdf2">📄 ดู PDF / พิมพ์</button><button class="btn ghost" id="wDoc2">⬇ Word</button>
       <button class="btn ghost" id="wToProj" title="สร้างโครงการในระบบสรุปผล โดยใช้ข้อมูลจากโครงการนี้">➡ นำไปสร้างโครงการสรุปผล</button></div></div>`;
   const root=$('#wroot');
+  let linkFrom=null; // โครงการที่เคยผูกไว้ก่อนเปลี่ยน
+  const drawLink=()=>{ const sel=$('#wLink'); if(!sel) return;
+    const list=[...allProj].sort((a,b)=>(String(b.fiscalYear).localeCompare(String(a.fiscalYear)))||String(a.name).localeCompare(String(b.name),'th'));
+    sel.innerHTML=`<option value="">${P.projectId?'— ยกเลิกการเชื่อม (สร้างโครงการใหม่เมื่อบันทึก) —':'— สร้างโครงการใหม่ในระบบสรุปผลอัตโนมัติ —'}</option>`+
+      list.map(x=>{ const other=x.proposalId&&x.proposalId!==P.id; return `<option value="${esc(x.id)}" ${x.id===P.projectId?'selected':''} ${other&&x.id!==P.projectId?'disabled':''}>[ปีงบ ${esc(x.fiscalYear||'-')}] ${esc(String(x.name||'').slice(0,110))}${other?' (เชื่อมกับโครงการอื่นแล้ว)':''}</option>`; }).join('');
+    sel.onchange=()=>{ if(linkFrom===null) linkFrom=P.projectId||''; P.projectId=sel.value; P.linkExisting=!!sel.value; dirty=true; ptHint(); }; };
+  drawLink();
 
   const ptHint=()=>{ const el=$('#wPt'); if(!el) return;
     const link=P.projectId?` — <a href="#p-${esc(P.projectId)}">เปิดหน้าโครงการ (แบบทดสอบ/แบบประเมิน/สรุปผล)</a>`:'';
@@ -1012,6 +1028,12 @@ async function renderWriterEdit(id){
       try{ const pid=await wrSyncProject(P); if(pid!==P.projectId){ P.projectId=pid; await S.store.saveProposal(P);
           if(!quiet) toast(P.ptype==='quality'?'บันทึกแล้ว — เข้าระบบสรุปผลและขึ้นที่หน้าผู้เรียนแล้ว':'บันทึกแล้ว — เข้าระบบสรุปผลแล้ว'); quiet=true; } ptHint(); }
       catch(e){ console.error(e); toast('บันทึกแล้ว แต่สร้างโครงการในระบบสรุปผลไม่สำเร็จ: '+e.message); quiet=true; }
+      if(linkFrom && linkFrom!==P.projectId){ const old=linkFrom; linkFrom=null;
+        try{ const op=await S.store.getProject(old); if(op && op.proposalId===P.id){
+          const [rs,ts]=await Promise.all([S.store.listResponses(old),S.store.listTests(old)]);
+          if(!rs.length && !ts.length){ if(await ask(`โครงการที่ระบบสร้างไว้ก่อนหน้า "${op.name}" ยังไม่มีข้อมูลแบบประเมินหรือแบบทดสอบ ต้องการลบทิ้งเพื่อไม่ให้ซ้ำในหน้าสรุปผลหรือไม่`,'ลบโครงการที่ซ้ำ')){ await S.store.deleteProject(old); toast('ลบโครงการที่ซ้ำแล้ว'); quiet=true; } }
+          else { op.proposalId=''; await S.store.saveProject(op); toast('โครงการเดิมมีข้อมูลอยู่ จึงไม่ได้ลบ — ตรวจสอบได้ที่เมนูโครงการ'); quiet=true; } } }catch(e){ console.error(e); toast('ลบโครงการที่ซ้ำไม่สำเร็จ: '+e.message); } }
+      linkFrom=null; try{ const fresh=await S.store.listProjects(); allProj.length=0; allProj.push(...fresh); }catch(e){} drawLink();
       if(!quiet) toast('บันทึกแล้ว');
       if(location.hash!=='#write-'+nid) history.replaceState(null,'','#write-'+nid); return nid; }
     catch(err){ toast('บันทึกไม่สำเร็จ: '+err.message); return null; } };
