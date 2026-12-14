@@ -1234,21 +1234,30 @@ const ptShort=k=>({life:'การเรียนรู้ตลอดชีว�
 function projPtype(p, propT){ const t=p.ptype||(p.proposalId&&propT?.get(p.proposalId))||'quality'; return PT_ORDER.includes(t)?t:'quality'; }
 async function renderSummary(){
   app.innerHTML='<div class="empty">กำลังรวบรวมข้อมูลทุกโครงการ…</div>';
-  const ps=await S.store.listProjects();
-  const years=yearList(await S.store.getYears(), ps);
+  const [ps,yrs,props]=await Promise.all([S.store.listProjects(),S.store.getYears(),S.store.listProposals().catch(()=>[])]);
+  const years=yearList(yrs, ps);
   let fy = S.sfy ?? (years.includes(String(currentFY()))?String(currentFY()):years[0]);
   let ty = S.stype ?? '';
-  const props=await S.store.listProposals().catch(()=>[]); const propT=new Map(props.map(x=>[x.id,x.ptype]));
+  const propT=new Map(props.map(x=>[x.id,x.ptype]));
   ps.forEach(p=>{ p._pt=projPtype(p,propT); });
-  const detail=new Map();
-  await Promise.all(ps.map(async p=>{
-    const [resps,trows]=await Promise.all([S.store.listResponses(p.id),S.store.listTests(p.id)]);
-    detail.set(p.id,{st:computeStats(p,resps),ts:testStats(p,trows)});
-  }));
+  // โหลดผลประเมิน/แบบทดสอบเฉพาะโครงการของปีที่เลือก (เก็บไว้ใช้ซ้ำ 2 นาที) — ไม่ต้องโหลดทุกปีทุกครั้ง
+  const C=(S.sumCache && Date.now()-S.sumCache.t<120000)?S.sumCache:(S.sumCache={t:Date.now(),m:new Map()});
+  const detail=C.m;
+  const ensure=async()=>{
+    const need=ps.filter(p=>(!fy||String(p.fiscalYear)===fy) && !detail.has(p.id+':'+(p.updatedAt||'')));
+    if(!need.length) return;
+    let done=0; const msg=()=>{ const el=$('#sumLoad')||(()=>{ app.insertAdjacentHTML('afterbegin','<div class="empty" id="sumLoad"></div>'); return $('#sumLoad'); })(); el.textContent=`กำลังรวบรวมข้อมูล ${done} / ${need.length} โครงการ…`; };
+    msg();
+    const q=[...need]; const worker=async()=>{ while(q.length){ const p=q.shift();
+      const [resps,trows]=await Promise.all([S.store.listResponses(p.id),S.store.listTests(p.id)]);
+      detail.set(p.id+':'+(p.updatedAt||''),{st:computeStats(p,resps),ts:testStats(p,trows)}); done++; msg(); } };
+    await Promise.all(Array.from({length:Math.min(8,q.length)},worker));
+  };
+  const show=async()=>{ await ensure(); draw(); };
   const draw=()=>{
     const fyRows=ps.filter(p=>!fy||String(p.fiscalYear)===fy);
     const rows=fyRows.filter(p=>!ty||p._pt===ty).sort((a,b)=>(PT_ORDER.indexOf(a._pt)-PT_ORDER.indexOf(b._pt))||String(a.startDate||'9').localeCompare(String(b.startDate||'9')));
-    const D=p=>detail.get(p.id);
+    const D=p=>detail.get(p.id+':'+(p.updatedAt||''));
     const tot={n:rows.length, people:0, target:0, bp:0, bs:0, sat:[], pre:[], post:[]};
     rows.forEach(p=>{ const d=D(p); tot.people+=d.st.actual; tot.target+=num(p.targetQty); tot.bp+=num(p.budgetPlanned); tot.bs+=num(p.budgetSpent);
       if(d.st.n) tot.sat.push(d.st.overall.mean); if(d.ts.has){ if(d.ts.pre.length) tot.pre.push(d.ts.preS.pm); if(d.ts.post.length) tot.post.push(d.ts.postS.pm); } });
@@ -1277,10 +1286,10 @@ async function renderSummary(){
           <td class="num">${d.st.n?f2(d.st.overall.mean):'-'}</td><td class="num">${d.ts.has?`${d.ts.pre.length?f2(d.ts.preS.pm):'-'} → ${d.ts.post.length?f2(d.ts.postS.pm):'-'}`:'-'}</td></tr>`).join('')}
         <tr class="tot"><td></td><td>รวม ${tot.n} โครงการ</td><td></td><td></td><td></td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td><td></td></tr>
       </tbody></table></div>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
-    $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; draw(); });
+    $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; show(); });
     { const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); }
     $$('#tyTabs [data-t], tr.link[data-t]').forEach(b=>b.onclick=()=>{ ty=b.dataset.t; S.stype=ty; draw(); });
-    if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; draw(); } };
+    if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; show(); } };
     $$('tr.link[data-id]').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
     $('#xls').onclick=async()=>{
       try{
@@ -1297,7 +1306,7 @@ async function renderSummary(){
       }catch(e){ toast('สร้างไฟล์ไม่สำเร็จ: '+e.message); }
     };
   };
-  draw();
+  await show();
 }
 
 async function renderSummaryPdf(fyKey){

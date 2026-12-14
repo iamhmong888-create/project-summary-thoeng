@@ -317,6 +317,11 @@ function wrBlank(){
     memoNo:'ศธ 07042.06/', memoDate:new Date().toISOString().slice(0,10), memoPurpose:'',
     owner:u.email||'', ownerName:u.name||'' };
 }
+// สิทธิ์แก้ไขโครงการที่เขียน: ผู้เขียน หรือผู้ดูแลระบบ (โครงการเดิมที่ยังไม่มีผู้เขียน → ดูจากชื่อผู้รับผิดชอบ)
+const wrNm=t=>String(t||'').replace(/^(นางสาว|นาง|นาย|ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|น\.ส\.)/,'').replace(/\s+/g,'');
+function wrIsMine(P){ const u=S.user||{}; if(!P) return true; if(P.owner) return P.owner===u.email;
+  const me=wrNm((u.name||'')+(u.surname||'')); return !!me && wrNm(P.resp).includes(me); }
+function wrCanEdit(P){ return !P || isAdmin() || wrIsMine(P); }
 const wrItemAmt=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2); return (f1&&pr) ? f1*pr*(f2||1) : (pr&&!f1&&f2 ? pr*f2 : num(it.amt)); };
 const wrItemDetail=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2); const p=[];
   if(f1) p.push(`${wrMoney(f1)} ${it.u1||''}`.trim()); if(pr&&(f1||f2)) p.push(`${wrMoney(pr)} บาท`); if(f2) p.push(`${wrMoney(f2)} ${it.u2||''}`.trim());
@@ -818,8 +823,8 @@ async function renderWriter(id){
   app.innerHTML=`<div class="row" style="margin-bottom:12px"><h1 style="margin:0">📝 เขียนโครงการ</h1><span class="spacer"></span><a class="btn" href="#write-new">+ เขียนโครงการใหม่</a></div>
     <p class="muted" style="margin-top:0">พิมพ์ชื่อโครงการ แล้วให้ระบบวิเคราะห์และเขียนเนื้อหาตามแบบ กผ-04 (จ) ให้ แก้ไขได้ทุกช่อง ดาวน์โหลดเป็น PDF หรือ Word และสั่งพิมพ์ได้ทันที</p>
     ${list.length?`<div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>ชื่อโครงการ</th><th>ประเภท</th><th>ปีงบประมาณ</th><th>ผู้รับผิดชอบ</th><th>แก้ไขล่าสุด</th><th></th></tr></thead><tbody>
-      ${list.map(p=>`<tr><td><a class="nolink" href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
-        <td style="white-space:nowrap"><a class="btn ghost sm" href="#wpdf-${esc(p.id)}">📄 PDF</a> ${(isAdmin()||p.owner===S.user.email)?`<button class="btn ghost sm danger" data-del="${esc(p.id)}">ลบ</button>`:''}</td></tr>`).join('')}
+      ${list.map(p=>`<tr><td><a class="nolink" href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}${wrIsMine(p)?' <span class="pill">ของฉัน</span>':''}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
+        <td style="white-space:nowrap">${wrCanEdit(p)?`<a class="btn ghost sm" href="#write-${esc(p.id)}">✏️ แก้ไข</a>`:`<a class="btn ghost sm" href="#write-${esc(p.id)}" title="แก้ไขได้เฉพาะผู้เขียน">🔒 ดู</a>`} <a class="btn ghost sm" href="#wpdf-${esc(p.id)}">📄 PDF</a> ${(isAdmin()||(p.owner&&p.owner===S.user.email))?`<button class="btn ghost sm danger" data-del="${esc(p.id)}">ลบ</button>`:''}</td></tr>`).join('')}
       </tbody></table></div>`:`<div class="card empty">ยังไม่มีโครงการที่เขียนไว้ — กด “+ เขียนโครงการใหม่” เพื่อเริ่ม</div>`}`;
   $$('[data-del]').forEach(b=>b.onclick=async()=>{ if(!await ask('ลบโครงการที่เขียนไว้นี้?','ลบ')) return; await S.store.deleteProposal(b.dataset.del); toast('ลบแล้ว'); renderWriter(); });
 }
@@ -831,7 +836,10 @@ async function renderWriterEdit(id){
   let P = id ? await S.store.getProposal(id) : null;
   if(id && !P) throw new Error('ไม่พบโครงการนี้');
   if(P && !P.ptype) P.ptype='quality';
+  const raw=P; const ro=!wrCanEdit(raw);
   P = {...wrBlank(), ...(P||{})};
+  if(raw){ P.owner=raw.owner||''; P.ownerName=raw.ownerName||''; }
+  if(!P.owner && !ro && !isAdmin()){ P.owner=S.user.email; P.ownerName=S.user.name; }
   const years=yearList(await S.store.getYears().catch(()=>[]), []);
   if(!years.includes(String(P.fy))) years.unshift(String(P.fy));
   const allProj=await S.store.listProjects().catch(()=>[]);
@@ -844,7 +852,8 @@ async function renderWriterEdit(id){
   const focusG=WR_FOCUS.map(f=>`<div class="wpg">${f.n==='F'?'':'จุดเน้นที่ '+f.n+' '}${esc(f.t)}</div>`+f.i.map((t,i)=>`<label class="wpi"><input type="checkbox" data-pick="focus" value="${f.n}:${i}"> <span>${esc(t)}</span></label>`).join('')).join('');
   const actG=WR_ACT.map(([id,t])=>`<label class="wpi"><input type="checkbox" data-pick="act" value="${id}"> <span>${esc(t)}</span></label>`).join('');
   const stdG=WR_STD.map(s=>`<div class="wpg">${esc(s.t)}</div>`+(s.subs?s.subs.map(sb=>`<div class="wps">${esc(sb.t)}</div>`+sb.i.map(([id,t])=>`<label class="wpi"><input type="checkbox" data-pick="std" value="${id}"> <span>${esc(t)}</span></label>`).join('')).join(''):s.i.map(([id,t])=>`<label class="wpi"><input type="checkbox" data-pick="std" value="${id}"> <span>${esc(t)}</span></label>`).join(''))).join('');
-  app.innerHTML=`<div id="wroot">
+  app.innerHTML=`<div id="wroot"${ro?' class="wro"':''}>
+    ${ro?`<div class="card" style="background:#fff8e1;border-color:#f0c36d;margin-bottom:12px">🔒 โครงการนี้เขียนโดย <b>${esc(raw.ownerName||raw.resp||'ครูท่านอื่น')}</b> — ดู พิมพ์ และดาวน์โหลด PDF / Word ได้ แต่<b>แก้ไขได้เฉพาะผู้เขียน</b>หรือผู้ดูแลระบบ</div>`:''}
     <div class="row" style="margin-bottom:10px"><a class="backbtn" href="#write">← รายการโครงการ</a><span class="spacer"></span>
       <button class="btn ghost" id="wSave">💾 บันทึก</button><button class="btn" id="wPdf">📄 ดู PDF / พิมพ์</button><button class="btn ghost" id="wDoc">⬇ Word</button></div>
     <div class="card wstart">
@@ -1023,7 +1032,7 @@ async function renderWriterEdit(id){
     toast('✨ เขียนโครงการให้แล้ว — ตรวจทานและแก้ไขได้ทุกช่อง');
     document.querySelector('fieldset:nth-of-type(3)')?.scrollIntoView({behavior:'smooth',block:'start'});
   };
-  const save=async(quiet)=>{ if(!String(P.name||'').trim()){ toast('กรุณาพิมพ์ชื่อโครงการ'); return null; }
+  const save=async(quiet)=>{ if(ro) return P.id||null; if(!String(P.name||'').trim()){ toast('กรุณาพิมพ์ชื่อโครงการ'); return null; }
     try{ const nid=await S.store.saveProposal(P); P.id=nid; dirty=false;
       try{ const pid=await wrSyncProject(P); if(pid!==P.projectId){ P.projectId=pid; await S.store.saveProposal(P);
           if(!quiet) toast(P.ptype==='quality'?'บันทึกแล้ว — เข้าระบบสรุปผลและขึ้นที่หน้าผู้เรียนแล้ว':'บันทึกแล้ว — เข้าระบบสรุปผลแล้ว'); quiet=true; } ptHint(); }
@@ -1048,6 +1057,11 @@ async function renderWriterEdit(id){
       responsible:P.resp, responsiblePos:P.respPos };
     location.hash='new'; };
   window.onbeforeunload=()=>dirty?'':undefined;
+  if(ro){ // โหมดดูอย่างเดียว
+    $$('#wroot input,#wroot select,#wroot textarea').forEach(el=>{ el.disabled=true; });
+    $$('#wroot button').forEach(b=>{ if(!['wPdf','wPdf2','wDoc','wDoc2'].includes(b.id)) b.style.display='none'; });
+    const wp=$('#wPt'); if(wp) wp.style.display='none';
+    window.onbeforeunload=null; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1056,7 +1070,7 @@ async function renderWriterEdit(id){
 async function renderWriterPdf(id){
   const P0=await S.store.getProposal(id); if(!P0) throw new Error('ไม่พบโครงการนี้');
   const P={...wrBlank(),...P0};
-  app.innerHTML=`<div class="row noprint" style="margin-bottom:14px"><a href="#write-${esc(id)}" class="backbtn">← กลับไปแก้ไข</a><span class="spacer"></span>
+  app.innerHTML=`<div class="row noprint" style="margin-bottom:14px"><a href="#write-${esc(id)}" class="backbtn">${wrCanEdit(P0)?'← กลับไปแก้ไข':'← กลับ'}</a><span class="spacer"></span>
       <button class="btn" id="prtPdf" disabled>🖨 พิมพ์</button><button class="btn" id="dlPdf" disabled>⬇ ดาวน์โหลด PDF</button><button class="btn ghost" id="dlW">⬇ Word (.docx)</button></div>
     <div class="pdfview" id="pv"><div class="empty" id="pvMsg">กำลังสร้าง PDF…</div></div>`;
   $('#dlW').onclick=async e=>{ e.target.disabled=true; e.target.textContent='กำลังสร้างไฟล์…';
