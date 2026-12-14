@@ -1501,9 +1501,18 @@ async function renderHome(){
 /* ------------------------------------------------------------------ */
 /* ฟอร์มสร้าง/แก้ไขโครงการ                                             */
 /* ------------------------------------------------------------------ */
+// สิทธิ์แก้ไขโครงการ (ระบบสรุปผล): ผู้ดูแลระบบ, เจ้าของโครงการ, ผู้เขียนโครงการที่เชื่อมไว้ หรือ (โครงการเดิมที่ไม่มีเจ้าของ) ผู้รับผิดชอบที่ชื่อตรงกัน
+const pjNm=t=>String(t||'').replace(/^(นางสาว|นาง|นาย|ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|น\.ส\.)/,'').replace(/\s+/g,'');
+async function canEditProject(p){ if(!p||isAdmin()) return true; const u=S.user||{};
+  if(p.owner===u.email) return true;
+  if(p.proposalId){ try{ const pr=await S.store.getProposal(p.proposalId); if(pr?.owner && pr.owner===u.email) return true; }catch(e){} }
+  if(!p.owner){ const me=pjNm((u.name||'')+(u.surname||'')); return !!me && pjNm(p.responsible).includes(me); }
+  return false; }
+const noEditHTML=(id)=>`<div class="card" style="background:#fff8e1;border-color:#f0c36d">🔒 แก้ไขได้เฉพาะเจ้าของโครงการหรือผู้ดูแลระบบ<div style="margin-top:10px"><a class="btn ghost" href="#p-${esc(id)}">← กลับไปหน้าโครงการ</a></div></div>`;
 async function renderEdit(id){
   let p = id ? await S.store.getProject(id) : null;
   if(id && !p) throw new Error('ไม่พบโครงการนี้');
+  if(p && !(await canEditProject(p))){ app.innerHTML=noEditHTML(id); return; }
   let hasResp=false;
   if(p){ hasResp=(await S.store.listResponses(id)).length>0; }
   if(p?.proposalId && !p.ptype){ try{ const pr=await S.store.getProposal(p.proposalId); if(pr?.ptype) p.ptype=pr.ptype; }catch(e){} }
@@ -1596,6 +1605,7 @@ async function renderEdit(id){
 /* ------------------------------------------------------------------ */
 async function renderTestEditor(id){
   const p=await S.store.getProject(id); if(!p) throw new Error('ไม่พบโครงการนี้');
+  if(!(await canEditProject(p))){ app.innerHTML=noEditHTML(id); return; }
   const t=p.test||{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60};
   const hasRows=(await S.store.listTests(id)).length>0;
   app.innerHTML=`<div class="row" style="margin-bottom:6px"><a href="#p-${esc(id)}" class="backbtn">← กลับไปหน้าโครงการ</a></div>
@@ -1709,14 +1719,15 @@ async function renderProject(id, keep=false){
   const joinUrl=learnerUrl(id,'j');
   const summary=autoSummary(p,st,ts);
   const T=p.test||{}; const nQ=(T.questions||[]).length;
-  const tog=(k,on,label)=>`<button class="btn ${on?'':'ghost'} sm tog" data-k="${k}">${on?'● ':'○ '}${label}: ${on?'เปิด':'ปิด'}</button>`;
+  const ce=await canEditProject(p);
+  const tog=(k,on,label)=>`<button class="btn ${on?'':'ghost'} sm tog" data-k="${k}" ${ce?'':'disabled title="เปิด/ปิดได้เฉพาะเจ้าของโครงการ"'}>${on?'● ':'○ '}${label}: ${on?'เปิด':'ปิด'}</button>`;
   app.innerHTML=`
     <div class="row" style="margin-bottom:6px"><a href="#home" class="backbtn">← โครงการทั้งหมด</a></div>
     <div class="row" style="margin-bottom:14px;align-items:flex-start">
       <div style="flex:1;min-width:260px"><h1>${esc(p.name)}</h1>
         <div class="muted">${esc(dateRange(p))}${p.location?' · '+esc(p.location):''}</div>
         <div class="muted small">ปีงบประมาณ ${esc(p.fiscalYear||'-')} · ผู้รับผิดชอบ ${esc(p.responsible||'-')}</div></div>
-      <div class="row"><span id="newBanner" class="pill" style="display:none;cursor:pointer;background:#fff3cd;color:#7a5a00;font-size:14px;padding:6px 12px">📥 มีผลใหม่เข้ามา — กดเพื่อดู</span><button class="btn ghost" id="refP" title="โหลดข้อมูลล่าสุด">🔄 รีเฟรช</button><a class="btn" href="#r-${esc(id)}">📄 รายงานสรุปผล</a><a class="btn ghost" href="#edit-${esc(id)}">แก้ไข</a><button class="btn ghost danger" id="delP">ลบ</button></div>
+      <div class="row"><span id="newBanner" class="pill" style="display:none;cursor:pointer;background:#fff3cd;color:#7a5a00;font-size:14px;padding:6px 12px">📥 มีผลใหม่เข้ามา — กดเพื่อดู</span><button class="btn ghost" id="refP" title="โหลดข้อมูลล่าสุด">🔄 รีเฟรช</button><a class="btn" href="#r-${esc(id)}">📄 รายงานสรุปผล</a>${ce?`<a class="btn ghost" href="#edit-${esc(id)}">แก้ไข</a><button class="btn ghost danger" id="delP">ลบ</button>`:`<span class="pill" title="แก้ไข/ลบได้เฉพาะเจ้าของโครงการหรือผู้ดูแลระบบ">🔒 ${esc(p.ownerName||p.responsible||'ครูท่านอื่น')}</span>`}</div>
     </div>
     <div class="grid g4" style="margin-bottom:16px">
       <div class="stat"><div class="k">ผู้เข้าร่วมโครงการ</div><div class="v">${st.actual}${t?` <span style="font-size:16px;font-weight:400">/ ${t} คน</span>`:''}</div>
@@ -1747,7 +1758,7 @@ async function renderProject(id, keep=false){
 
     <div class="card" style="overflow-x:auto">
       <div class="row"><h2 style="margin:0">แบบทดสอบก่อนเรียน-หลังเรียน ${nQ?`<span class="muted small">(${nQ} ข้อ · เกณฑ์ผ่านร้อยละ ${esc(T.passPct??60)})</span>`:''}</h2><span class="spacer"></span>
-        <a class="btn ${nQ?'ghost':''} sm" href="#test-${esc(id)}">${nQ?'แก้ไขข้อสอบ':'+ สร้างแบบทดสอบ'}</a>
+        ${ce?`<a class="btn ${nQ?'ghost':''} sm" href="#test-${esc(id)}">${nQ?'แก้ไขข้อสอบ':'+ สร้างแบบทดสอบ'}</a>`:''}
         ${nQ?`<a class="btn ghost sm" href="#pre-${esc(id)}">บันทึกก่อนเรียน (กระดาษ)</a><a class="btn ghost sm" href="#post-${esc(id)}">บันทึกหลังเรียน (กระดาษ)</a>`:''}</div>
       ${!nQ?'<div class="empty">ยังไม่ได้สร้างแบบทดสอบ</div>':!ts.has?'<div class="empty">ยังไม่มีผู้เรียนทำแบบทดสอบ</div>':`
       <table class="t" style="margin-top:12px"><thead><tr><th>การทดสอบ</th><th class="num">ผู้ทำ (คน)</th><th class="num">x̄</th><th class="num">S.D.</th><th class="num">ร้อยละ</th><th class="num">ผ่านเกณฑ์</th></tr></thead><tbody>
@@ -1828,13 +1839,13 @@ async function renderProject(id, keep=false){
       t=setTimeout(doRefresh, wait); });
   }
   $('#cpSum').onclick=()=>copyText(summary);
-  $$('.tog').forEach(b=>b.onclick=async()=>{
+  $$('.tog').forEach(b=>b.onclick=async()=>{ if(!ce) return;
     const k=b.dataset.k;
     if(k==='sat') p.surveyOpen=p.surveyOpen===false;
     else { if(!nQ){ toast('ยังไม่มีข้อสอบ — กด "สร้างแบบทดสอบ" ก่อน'); return; } p.test={...T,[k+'Open']:!T[k+'Open']}; }
     await S.store.saveProject(p); renderProject(id,true);
   });
-  $('#delP').onclick=async()=>{ if(await ask(`ลบ "${p.name}" รวมทั้งแบบทดสอบ แบบประเมิน และภาพทั้งหมด? ลบแล้วกู้คืนไม่ได้`,'ลบโครงการ')){ await S.store.deleteProject(id); toast('ลบแล้ว'); location.hash='home'; } };
+  if($('#delP')) $('#delP').onclick=async()=>{ if(await ask(`ลบ "${p.name}" รวมทั้งแบบทดสอบ แบบประเมิน และภาพทั้งหมด? ลบแล้วกู้คืนไม่ได้`,'ลบโครงการ')){ await S.store.deleteProject(id); toast('ลบแล้ว'); location.hash='home'; } };
   // ลบผู้เรียน: ถามต่อว่าจะลบข้อมูลของคนเดียวกันในอีกส่วนด้วยหรือไม่ (จับคู่จากชื่อ หรือรหัสนักศึกษา)
   const sameName=(a,b)=>nameKey(a)===nameKey(b);
   $$('.delr').forEach(b=>b.onclick=async()=>{
@@ -1879,6 +1890,10 @@ async function renderProject(id, keep=false){
     $('.cap',fg).onchange=e=>S.store.updatePhoto(id,fg.dataset.id,{caption:e.target.value.trim()}).then(()=>toast('บันทึกคำบรรยายแล้ว'));
     $('.delph',fg).onclick=async()=>{ if(await ask('ลบภาพนี้?','ลบ')){ await S.store.deletePhoto(id,fg.dataset.id); renderProject(id,true); } };
   });
+  if(!ce){ // ไม่ใช่เจ้าของโครงการ → ดูได้อย่างเดียว
+    $$('.delr,.delt,.delph,.mvph').forEach(b=>b.remove());
+    $$('#phs .cap').forEach(i=>{ i.disabled=true; }); $$('#phs figure').forEach(f=>{ f.draggable=false; });
+    $('#phIn')?.closest('label')?.remove(); }
 }
 
 /* ------------------------------------------------------------------ */

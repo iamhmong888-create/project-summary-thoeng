@@ -74,16 +74,27 @@ service cloud.firestore {
     }
 
     // ---------- ข้อมูลโครงการ ----------
+    // โครงการในระบบสรุปผล: ครูทุกคนดูได้ แต่แก้ไข/ลบได้เฉพาะเจ้าของ ผู้เขียนโครงการที่เชื่อมไว้ หรือผู้ดูแลระบบ
+    function projOwnerOk(pid) {
+      let d = get(/databases/$(database)/documents/projects/$(pid)).data;
+      return !('owner' in d) || d.owner == '' || d.owner == myKey()
+        || (('proposalId' in d) && d.proposalId != ''
+            && get(/databases/$(database)/documents/proposals/$(d.proposalId)).data.get('owner','') == myKey());
+    }
+    function canEditProj(pid) { return isAdmin() || (isStaff() && projOwnerOk(pid)); }
     match /projects/{pid} {
-      allow read, write: if isStaff();
+      allow read, create: if isStaff();
+      allow update, delete: if canEditProj(pid);
 
       match /photos/{phid} {
-        allow read, write: if isStaff();
+        allow read: if isStaff();
+        allow write: if canEditProj(pid);
       }
 
       // แบบประเมินความพึงพอใจ: ผู้เรียนส่งได้เมื่อเปิดรับ
       match /responses/{rid} {
-        allow read, delete: if isStaff();
+        allow read: if isStaff();
+        allow delete: if canEditProj(pid);
         allow create: if (isStaff() || (pub(pid).sat.open == true && notExpired(pid)))
           && request.resource.data.keys().hasOnly(['name','gender','age','level','room','occ','scores','comment','at'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 150
@@ -93,7 +104,8 @@ service cloud.firestore {
 
       // แบบทดสอบก่อน-หลังเรียน: ผู้เรียนส่งได้เมื่อเปิดรับแบบทดสอบนั้น
       match /tests/{rid} {
-        allow read, delete: if isStaff();
+        allow read: if isStaff();
+        allow delete: if canEditProj(pid);
         allow create: if request.resource.data.kind in ['pre','post']
           && (isStaff() || (pub(pid).test[request.resource.data.kind + 'Open'] == true && notExpired(pid)))
           && request.resource.data.keys().hasOnly(['kind','name','sid','level','room','answers','at'])
