@@ -61,9 +61,16 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
-    // ---------- โครงการที่เขียน (แบบ กผ-04 เมนูเขียนโครงการ) — เฉพาะครูและแอดมิน ----------
+    // ---------- โครงการที่เขียน (แบบ กผ-04 เมนูเขียนโครงการ) ----------
+    // ครูทุกคนดู/พิมพ์/ดาวน์โหลดได้ทุกโครงการ แต่แก้ไข/ลบได้เฉพาะโครงการที่ตัวเองเขียน (ผู้ดูแลระบบแก้ได้ทุกโครงการ)
+    // โครงการเดิมที่ยังไม่มีเจ้าของ: ครูที่บันทึกครั้งแรกจะกลายเป็นเจ้าของ
+    function noOwner() { return !('owner' in resource.data) || resource.data.owner == ''; }
     match /proposals/{id} {
-      allow read, write: if isStaff();
+      allow read: if isStaff();
+      allow create: if isStaff() && (isAdmin() || request.resource.data.owner == myKey());
+      allow update: if isAdmin()
+        || (isStaff() && (resource.data.owner == myKey() || noOwner()) && request.resource.data.owner == myKey());
+      allow delete: if isAdmin() || (isStaff() && resource.data.owner == myKey());
     }
 
     // ---------- ข้อมูลโครงการ ----------
