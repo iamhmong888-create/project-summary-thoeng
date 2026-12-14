@@ -959,7 +959,7 @@ async function renderWriterEdit(id){
         <td><button type="button" class="btn ghost sm danger" data-rm="acts" data-i="${i}">✕</button></td></tr>`; }).join('')}
       </tbody></table></div><button type="button" class="btn ghost sm" data-add="acts">+ เพิ่มกิจกรรม</button>
       <div class="muted small" style="margin-top:4px">งบประมาณรวมจะแสดงในกิจกรรมที่ติ๊ก “ใช้งบ” และลงไตรมาสตามวันเริ่มโครงการ</div>`; };
-  const PRESET=[['ค่าอาหารกลางวัน','คน',70,'มื้อ'],['ค่าอาหารว่างและเครื่องดื่ม','คน',25,'มื้อ'],['ค่าตอบแทนวิทยากร','ชั่วโมง',600,''],['ค่าที่พัก','คน',300,'คืน'],['ค่าเช่าเครื่องเสียง','',0,''],['ค่าสถานที่','',0,''],['ค่าจ้างเหมารถ','คัน',0,''],['ค่าป้าย','ป้าย',0,''],['ค่าวัสดุ','',0,'']];
+  const PRESET=[['ค่าอาหารเช้า','คน',70,'มื้อ'],['ค่าอาหารกลางวัน','คน',70,'มื้อ'],['ค่าอาหารเย็น','คน',70,'มื้อ'],['ค่าอาหารว่างและเครื่องดื่ม','คน',25,'มื้อ'],['ค่าตอบแทนวิทยากร','ชั่วโมง',600,''],['ค่าที่พัก','คน',300,'คืน'],['ค่าเช่าเครื่องเสียง','',0,''],['ค่าสถานที่','',0,''],['ค่าจ้างเหมารถ','คัน',0,''],['ค่าป้าย','ป้าย',0,''],['ค่าวัสดุ','',0,'']];
   const drawItems=()=>{ const tot=wrTotal(P), est=wrTotal(P,true);
     $('#wItems').innerHTML=`<div style="overflow:auto"><table class="t wedt"><thead><tr><th style="min-width:180px">รายการ</th><th>จำนวน</th><th>หน่วย</th><th>× อัตรา (บาท)</th><th>× ครั้ง/มื้อ</th><th>หน่วย</th><th>เหมาจ่าย (บาท)</th><th style="text-align:right">รวม (บาท)</th><th></th></tr></thead><tbody>
       ${(P.items||[]).map((it,i)=>`<tr${wrExcluded(it)?' class="wexc" title="ไม่นำไปคิดในหน้าประมาณการค่าใช้จ่าย"':''}><td><input data-a="items" data-i="${i}" data-f="name" value="${esc(it.name||'')}"></td>
@@ -987,7 +987,7 @@ async function renderWriterEdit(id){
       P[k]= k==='n' ? (el.value===''?'':num(el.value)) : el.value; dirty=true;
       if(k==='n'){ (P.items||[]).forEach(it=>{ if(num(it.f1)===num(old.n) && /คน/.test(it.u1||'')) it.f1=P.n; }); drawItems(); }
       if(k==='start'||k==='end'){ const od=wrDays(old.start,old.end), nd=wrDays(P.start,P.end);
-        (P.items||[]).forEach(it=>{ if(/อาหารกลางวัน/.test(it.name)&&num(it.f2)===od) it.f2=nd; if(/อาหารว่าง/.test(it.name)&&num(it.f2)===od*2) it.f2=nd*2; }); drawItems(); }
+        (P.items||[]).forEach(it=>{ if(/อาหาร(เช้า|กลางวัน|เย็น)/.test(it.name)&&num(it.f2)===od) it.f2=nd; if(/อาหารว่าง/.test(it.name)&&num(it.f2)===od*2) it.f2=nd*2; }); drawItems(); }
       if(['n','start','end','location','tg','org','ptype'].includes(k)) drawActs();
       sync(); return; }
     if(el.dataset.a){ const arr=P[el.dataset.a], i=+el.dataset.i, f=el.dataset.f;
