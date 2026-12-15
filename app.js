@@ -16,6 +16,7 @@ const AGES = ['ต่ำกว่า 15 ปี','16 - 39 ปี','40 - 59 ปี
 const EDU_LEVELS = ['ประถมศึกษา','มัธยมศึกษาตอนต้น','มัธยมศึกษาตอนปลาย'];
 const PREFIXES = ['นาย','นาง','นางสาว'];
 const PREFIX_GENDER = {'นาย':'ชาย','นาง':'หญิง','นางสาว':'หญิง'};
+const STAFF_POS = ['ผู้บริหาร','ครู','ครู กศน.ตำบล / ครูประจำกลุ่ม','ครูอาสาสมัครฯ / ครู ศศช.','บรรณารักษ์','เจ้าหน้าที่ / บุคลากรอื่น'];
 const DEFAULT_ADMIN_NAMES = ['วนศาสตร์'];
 const DEFAULT_CLASSES = [
   ['ศกร.ระดับตำบลตับเต่า','ประสิทธิ วิชัย'],['ศกร.ระดับตำบลหงาว','เด่นนภา นิทะโน'],['ศกร.ระดับตำบลเวียง','รัชฎาภรณ์ สุริยนต์'],
@@ -294,7 +295,7 @@ function publicDoc(p, settings){
     preOpen:!!t.preOpen&&qs.length>0, postOpen:!!t.postOpen&&qs.length>0, passPct:num(t.passPct)||60,
     shuffle:t.shuffle||'none', shuffleOpt:!!t.shuffleOpt };
   return { title:p.name||'', org:settings?.org||'', dateText:dateRange(p), location:p.location||'',
-    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, listed:p.showLearner!==false, sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
+    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, listed:p.showLearner!==false||p.ptype==='staff', aud:p.ptype==='staff'?'staff':'learner', sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
 }
 
 /* ------------------------------------------------------------------ */
@@ -898,7 +899,7 @@ async function route(){
     if(view==='sat') return await renderSurvey(id);
     if(MODE==='learner'){
       if(view==='j') return await renderJoin(id);
-      return await renderLearnerHome();
+      return await renderLearnerHome(view==='teacher'?'staff':'learner');
     }
     if(view==='setup') return await renderSetup();
     if(!S.user){ if(!S.firebase && !S.store.hasStaff()) return renderSetup(); return renderLogin(); }
@@ -930,10 +931,18 @@ async function route(){
 /* ================================================================== */
 /*                         หน้าสำหรับผู้เรียน                           */
 /* ================================================================== */
-async function renderLearnerHome(){
+async function renderLearnerHome(aud='learner'){
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
-  let list=await S.store.listPublic();
-  app.innerHTML=`
+  let all=await S.store.listPublic(); const pick=l=>l.filter(d=>(d.aud||'learner')===aud); let list=pick(all);
+  const nStaff=all.filter(d=>d.aud==='staff').length;
+  const tabs=`<div class="audtabs"><a href="#" class="${aud==='learner'?'on':''}">👩‍🎓 สำหรับผู้เรียน</a><a href="#teacher" class="${aud==='staff'?'on staff':''}">👩‍🏫 สำหรับครูและบุคลากร${nStaff?` <span class="pill">${nStaff}</span>`:''}</a></div>`;
+  if(aud==='staff'){
+    app.innerHTML=`${tabs}
+    <div class="lhero staff"><h1>สำหรับครูและบุคลากร</h1><div>โครงการพัฒนาบุคลากร — เลือกโครงการที่ท่านเข้าร่วม แล้วทำแบบประเมินความพึงพอใจ (และแบบทดสอบ ถ้ามี)</div></div>
+    ${!S.firebase?'<div class="note"><b>โหมดทดลอง:</b> ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>':''}
+    <input type="search" id="lq" placeholder="🔍 ค้นหาชื่อโครงการ" style="margin-bottom:14px">
+    <div class="lcards" id="lc"></div>`;
+  } else app.innerHTML=`${tabs}
     <div class="lhero"><h1>สวัสดีครับ/ค่ะ ผู้เรียนทุกท่าน</h1><div>เลือกโครงการหรือกิจกรรมที่เข้าร่วม แล้วทำแบบทดสอบก่อนเรียน หลังเรียน และแบบประเมินความพึงพอใจ</div></div>
     ${!S.firebase?'<div class="note"><b>โหมดทดลอง:</b> ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>':''}
     <input type="search" id="lq" placeholder="🔍 ค้นหาชื่อโครงการ" style="margin-bottom:14px">
@@ -949,16 +958,16 @@ async function renderLearnerHome(){
       : `<a class="lcard" href="#j-${esc(d.id)}"><b>${esc(d.title)}</b>
       <div class="muted small">${esc(d.dateText)}${d.location?' · '+esc(d.location):''}</div>
       <div class="row" style="margin-top:8px;gap:6px">${pills(d)}</div></a>`).join('')
-      :'<div class="empty" style="grid-column:1/-1">ยังไม่มีโครงการที่เปิดให้ทำแบบทดสอบหรือแบบประเมิน</div>';
+      :`<div class="empty" style="grid-column:1/-1">${aud==='staff'?'ยังไม่มีโครงการพัฒนาบุคลากรที่เปิดให้ทำแบบประเมิน':'ยังไม่มีโครงการที่เปิดให้ทำแบบทดสอบหรือแบบประเมิน'}</div>`;
   };
   $('#lq').oninput=draw; draw();
-  S.unsub=S.store.watchPublicList(l=>{ list=l; draw(); });
+  S.unsub=S.store.watchPublicList(l=>{ all=l; list=pick(l); draw(); });
 }
 async function renderJoin(id){
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
   let d=await S.store.getPublic(id);
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบโครงการ</h2><p>ลิงก์อาจไม่ถูกต้อง กรุณาสแกน QR Code อีกครั้ง</p><a href="#" class="backbtn">← โครงการทั้งหมด</a></div>'; return; }
-  saveInfo({lastProject:id});
+  setAud(d.aud); saveInfo({lastProject:id});
   let exp=false;
   const btn=(href,ic,t,open,sub,done)=>`<a class="bigbtn ${open?'':'off'}" href="${href}"><span class="ic">${ic}</span><span style="flex:1">${t}<small>${open?sub:(exp?'ปิดรับแล้ว':'ยังไม่เปิดให้ทำ · หน้านี้จะอัปเดตเองเมื่อครูเปิด')}</small></span>${done?'<span class="donetag">✓ ทำแล้ว</span>':''}</a>`;
   let prev=null;
@@ -967,7 +976,8 @@ async function renderJoin(id){
     exp=isExpired(d)&&!(MODE==='admin'&&S.user);
     if(exp){ d={...d,test:{...d.test,preOpen:false,postOpen:false},sat:{...d.sat,open:false}}; }
     app.innerHTML=`<div class="sv">
-      <div class="row" style="margin-bottom:8px"><a href="#" class="backbtn">← โครงการทั้งหมด</a></div>
+      <div class="row" style="margin-bottom:8px"><a href="#${d.aud==='staff'?'teacher':''}" class="backbtn">← โครงการทั้งหมด</a></div>
+      ${d.aud==='staff'?'<div class="audnote">👩‍🏫 โครงการสำหรับ<b>ครูและบุคลากร</b> — ผู้เรียนไม่ต้องทำแบบประเมินนี้</div>':''}
       <div class="card"><div class="muted small">${esc(d.org)}</div><h1>${esc(d.title)}</h1><div class="muted small">${esc(d.dateText)}${d.location?' · '+esc(d.location):''}</div></div>
       ${exp?'<div class="note" style="font-size:16px">โครงการนี้<b>ปิดรับแล้ว</b> เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน หากมีข้อสงสัยกรุณาติดต่อครูผู้รับผิดชอบ</div>':''}
       <div class="big">
@@ -983,8 +993,11 @@ async function renderJoin(id){
   S.unsub=S.store.watchPublic(id, nd=>{ if(nd){ d=nd; draw(); } });
 }
 const markDone=(id,kind)=>{ const i=savedInfo(); const done=i.done||{}; done[id]={...(done[id]||{}),[kind]:true}; saveInfo({done}); };
-const savedInfo=()=>{ try{ return JSON.parse(localStorage.getItem('psum-learner2')||'{}'); }catch(e){ return {}; } };
-const saveInfo=o=>{ try{ localStorage.setItem('psum-learner2',JSON.stringify({...savedInfo(),...o})); }catch(e){} };
+// ข้อมูลผู้ตอบที่จำไว้ในเครื่อง แยกระหว่างผู้เรียนกับครู/บุคลากร (ไม่ให้ข้อมูลปนกันเมื่อใช้เครื่องเดียวกัน)
+let INFO_KEY='psum-learner2';
+const setAud=a=>{ INFO_KEY=a==='staff'?'psum-staff1':'psum-learner2'; };
+const savedInfo=()=>{ try{ return JSON.parse(localStorage.getItem(INFO_KEY)||'{}'); }catch(e){ return {}; } };
+const saveInfo=o=>{ try{ localStorage.setItem(INFO_KEY,JSON.stringify({...savedInfo(),...o})); }catch(e){} };
 const chipsHTML=(name,opts,sel)=>`<div class="chips">${opts.map((o,i)=>`<input type="radio" name="${name}" id="${name}${i}" value="${esc(o)}" ${o===sel?'checked':''}><label for="${name}${i}">${esc(o)}</label>`).join('')}</div>`;
 function roomSelect(classes, sel){
   return `<select name="room"><option value="">-- เลือกศูนย์ / ครูประจำกลุ่ม --</option>${classes.map(c=>{ const l=roomLabel(c); return `<option ${l===sel?'selected':''}>${esc(l)}</option>`; }).join('')}</select>`;
@@ -997,8 +1010,9 @@ function learnerFields(classes, pre, opt){
     ${opt.sid?`<div class="q" data-req="sid"><div class="qt">รหัสนักศึกษา</div><input type="text" name="sid" maxlength="30" inputmode="numeric" value="${esc(v.sid||'')}"></div>`:''}
     ${opt.gender?`<div class="q" data-req="gender"><div class="qt">เพศ</div>${chipsHTML('gender',GENDERS,v.gender)}</div>`:''}
     ${opt.age?`<div class="q" data-req="age"><div class="qt">อายุ</div>${chipsHTML('age',AGES,v.age)}</div>`:''}
-    <div class="q" data-req="level"><div class="qt">ระดับชั้น</div>${chipsHTML('level',EDU_LEVELS,v.level)}</div>
-    <div class="q" data-req="room"><div class="qt">เรียนอยู่ห้องเรียน</div>${roomSelect(classes,v.room)}</div>`;
+    ${opt.staff?`<div class="q" data-req="level"><div class="qt">ตำแหน่ง</div>${chipsHTML('level',STAFF_POS,v.level)}</div>`
+    :`<div class="q" data-req="level"><div class="qt">ระดับชั้น</div>${chipsHTML('level',EDU_LEVELS,v.level)}</div>
+    <div class="q" data-req="room"><div class="qt">เรียนอยู่ห้องเรียน</div>${roomSelect(classes,v.room)}</div>`}`;
 }
 function bindLearnerFields(f){
   const clr=e=>{ const q=e.target.closest('.q'); if(q) q.classList.remove('miss'); };
@@ -1019,6 +1033,7 @@ async function renderTest(id, kind){
   const [d, classes]=await Promise.all([S.store.getPublic(id), S.store.getClasses()]);
   const label=kind==='pre'?'แบบทดสอบก่อนเรียน':'แบบทดสอบหลังเรียน';
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบแบบทดสอบ</h2></div>'; return; }
+  const forStaff=d.aud==='staff'; setAud(d.aud);
   const staffEntry = MODE==='admin' && S.user;
   if(isExpired(d) && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${label}</h2><p>${esc(d.title)}</p><p>ปิดรับแล้ว เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน</p>${backLink(id)}</div>`; return; }
   if(!d.test[kind+'Open'] && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${label}</h2><p>${esc(d.title)}</p><p>แบบทดสอบนี้ยังไม่เปิดหรือปิดรับแล้ว</p>${backLink(id)}</div>`; return; }
@@ -1027,9 +1042,10 @@ async function renderTest(id, kind){
   app.innerHTML=`<form class="sv" id="tf" novalidate>
     <div class="row" style="margin-bottom:8px">${backLink(id).replace('กลับไปหน้าโครงการ','← กลับ')}</div>
     <div class="card"><div class="muted small">${label}${staffEntry?' · <b>ครูบันทึกแทนผู้เรียน</b>':''}</div><h1>${esc(d.title)}</h1><div class="muted small">${Q.length} ข้อ · เลือกคำตอบที่ถูกที่สุดเพียงข้อเดียว</div></div>
-    <h3>ข้อมูลผู้เรียน</h3>
+    ${forStaff?'<div class="audnote">👩‍🏫 แบบทดสอบสำหรับ<b>ครูและบุคลากร</b></div>':''}
+    <h3>${forStaff?'ข้อมูลผู้ทำแบบทดสอบ':'ข้อมูลผู้เรียน'}</h3>
     ${!staffEntry&&!S.fresh&&savedInfo().name?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">เครื่องนี้กรอกข้อมูลของ <b>${esc((savedInfo().prefix||'')+savedInfo().name)}</b> ไว้ให้ <span class="spacer"></span><button type="button" class="btn ghost sm" id="clearMe">👥 ไม่ใช่ฉัน / ให้คนอื่นทำ</button></div>`:''}
-    ${learnerFields(classes, S.prefill || (staffEntry||S.fresh?{}:savedInfo()), {sid:true})}
+    ${learnerFields(classes, S.prefill || (staffEntry||S.fresh?{}:savedInfo()), forStaff?{staff:true}:{sid:true})}
     <h3>คำถาม</h3>
     ${(()=>{ const L=testLayout(id,kind,d.test,staffEntry); return L.qOrder.map((i,k)=>{ const q=Q[i];
       return `<div class="q" data-req="a${i}"><div class="qt">${k+1}. ${esc(q.q)}</div><div class="opts">
@@ -1043,7 +1059,7 @@ async function renderTest(id, kind){
     const first=checkRequired(f);
     if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); $('#terr').textContent='กรุณากรอกและตอบให้ครบทุกข้อ'; return; }
     const val=n=>$(`input[name="${n}"]:checked`,f)?.value||'';
-    const info={prefix:val('prefix'), name:normName(f.name.value), sid:f.sid.value.trim(), level:val('level'), room:f.room.value};
+    const info={prefix:val('prefix'), name:normName(f.name.value), sid:f.sid?f.sid.value.trim():'', level:val('level'), room:f.room?f.room.value:''};
     const answers=Q.map((_,i)=>+val('a'+i));
     $('#tbtn').disabled=true; $('#terr').textContent='กำลังส่ง…';
     try{
@@ -1054,7 +1070,7 @@ async function renderTest(id, kind){
         scoreHtml=`<div class="scorebig">${sc} / ${Q.length}</div><p>คิดเป็นร้อยละ ${f2(pc)} ${kind==='post'?(pc>=d.test.passPct?'· <b class="opt-ok">ผ่านเกณฑ์</b>':'· ยังไม่ผ่านเกณฑ์'):''}</p>`; }
       const failed = kind==='post' && key && pct(answers.reduce((s,a,i)=>s+(a===key[i]?1:0),0),Q.length) < d.test.passPct;
       app.innerHTML=`<div class="card sv" style="text-align:center;padding:36px 20px"><div style="font-size:44px">${failed?'📚':kind==='pre'?'📝':'🏆'}</div>
-        <h2>ส่ง${label}แล้ว</h2><p class="muted">${esc(info.prefix+info.name)} · รหัส ${esc(info.sid)}</p>${scoreHtml}
+        <h2>ส่ง${label}แล้ว</h2><p class="muted">${esc(info.prefix+info.name)}${info.sid?' · รหัส '+esc(info.sid):''}</p>${scoreHtml}
         ${failed?`<div class="resmsg fail">ทำแบบทดสอบหลังเรียนใหม่อีกครั้ง</div>
           <button class="btn" id="retry" style="background:#b4541f;border-color:#b4541f;margin-bottom:8px;font-size:17px;padding:10px 26px">🔁 ทำอีกครั้ง</button>`
          : (kind==='post' && key ? `<div class="resmsg pass">🎉 ยินดีด้วย ทำแบบทดสอบหลังเรียนผ่านแล้ว</div>` : '')}
@@ -1070,6 +1086,7 @@ async function renderSurvey(id){
   app.innerHTML='<div class="empty">กำลังโหลดแบบประเมิน…</div>';
   const [d, classes]=await Promise.all([S.store.getPublic(id), S.store.getClasses()]);
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบแบบประเมิน</h2><p>ลิงก์อาจไม่ถูกต้อง กรุณาสแกน QR Code อีกครั้ง</p></div>'; return; }
+  const forStaff=d.aud==='staff'; setAud(d.aud);
   const staffEntry = MODE==='admin' && S.user;
   if(isExpired(d) && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${esc(d.title)}</h2><p>แบบประเมินนี้ปิดรับแล้ว เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน</p>${backLink(id)}</div>`; return; }
   if(!d.sat.open && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${esc(d.title)}</h2><p>แบบประเมินนี้ปิดรับคำตอบแล้ว ขอบคุณที่ให้ความสนใจ</p>${backLink(id)}</div>`; return; }
@@ -1080,9 +1097,10 @@ async function renderSurvey(id){
     <div class="row" style="margin-bottom:8px">${backLink(id).replace('กลับไปหน้าโครงการ','← กลับ')}</div>
     <div class="card"><div class="muted small">แบบประเมินความพึงพอใจ${staffEntry?' · <b>ครูบันทึกจากแบบประเมินกระดาษ</b>':''}</div><h1>${esc(d.title)}</h1>
       <div class="muted small">${esc(d.dateText)}${d.location?' · '+esc(d.location):''}</div></div>
+    ${forStaff?'<div class="audnote">👩‍🏫 แบบประเมินสำหรับ<b>ครูและบุคลากร</b></div>':''}
     <h3>ตอนที่ 1 ข้อมูลผู้ตอบแบบประเมิน</h3>
     ${!staffEntry&&!S.fresh&&saved.name?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">เครื่องนี้กรอกข้อมูลของ <b>${esc((saved.prefix||'')+saved.name)}</b> ไว้ให้ <span class="spacer"></span><button type="button" class="btn ghost sm" id="clearMe">👥 ไม่ใช่ฉัน / ให้คนอื่นทำ</button></div>`:''}
-    ${learnerFields(classes, S.fresh?{}:saved, {gender:true, age:true})}
+    ${learnerFields(classes, S.fresh?{}:saved, {gender:true, age:true, staff:forStaff})}
     <h3>ตอนที่ 2 ความพึงพอใจต่อโครงการ</h3>
     <p class="muted small" style="margin-top:0">5 = มากที่สุด · 4 = มาก · 3 = ปานกลาง · 2 = น้อย · 1 = น้อยที่สุด</p>
     ${d.sat.items.map(it=>{ if(it.t==='h') return `<div style="font-weight:700;margin:14px 0 6px">${esc(it.text)}</div>`;
@@ -1099,7 +1117,7 @@ async function renderSurvey(id){
     const first=checkRequired(f);
     if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); $('#serr').textContent='กรุณาตอบให้ครบทุกข้อ'; return; }
     const val=n=>$(`input[name="${n}"]:checked`,f)?.value||'';
-    const info={prefix:val('prefix'), name:normName(f.name.value), level:val('level'), room:f.room.value};
+    const info={prefix:val('prefix'), name:normName(f.name.value), level:val('level'), room:f.room?f.room.value:''};
     const r={ name:info.prefix+info.name, gender:val('gender'), age:val('age'), level:info.level, room:info.room,
       scores:Array.from({length:nq},(_,k)=>+val('s'+k)), comment:f.comment.value.trim(), at:Date.now() };
     $('#sbtn').disabled=true; $('#serr').textContent='กำลังส่ง…';
@@ -1591,7 +1609,7 @@ async function renderEdit(id){
   $('#pf').onsubmit=async e=>{
     e.preventDefault(); const f=e.target; const fd=new FormData(f);
     const data={...p}; for(const [k,val] of fd.entries()) if(k!=='items'&&k!=='surveyOpen') data[k]=String(val).trim();
-    if(data.ptype && data.ptype!==projPtype(p)) data.showLearner=data.ptype==='quality';
+    if(data.ptype && data.ptype!==projPtype(p)) data.showLearner=data.ptype==='quality'||data.ptype==='staff';
     data.items=parseItems(fd.get('items')); data.surveyOpen=f.surveyOpen.checked;
     if(!data.items.some(i=>i.t==='q')){ toast('ต้องมีข้อคำถามอย่างน้อย 1 ข้อ'); return; }
     $('#saveBtn').disabled=true;
@@ -1799,7 +1817,7 @@ async function renderProject(id, keep=false){
     </div>
 
     ${st.n?`<div class="card"><h2>ข้อมูลทั่วไปของผู้ตอบแบบประเมิน</h2><div class="grid g2" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      ${distTable('เพศ',st.gender,st.n)}${distTable('อายุ',st.age,st.n)}${distTable('ระดับชั้น',st.level,st.n)}${distTable('ห้องเรียน',st.room,st.n)}</div></div>`:''}
+      ${distTable('เพศ',st.gender,st.n)}${distTable('อายุ',st.age,st.n)}${p.ptype==='staff'?distTable('ตำแหน่ง',st.level,st.n):distTable('ระดับชั้น',st.level,st.n)+distTable('ห้องเรียน',st.room,st.n)}</div></div>`:''}
 
     ${st.comments.length?`<div class="card"><h2>ข้อเสนอแนะจากผู้ตอบ (${st.comments.length})</h2><ul style="margin:0">${st.comments.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
 
@@ -1814,7 +1832,7 @@ async function renderProject(id, keep=false){
 
     <div class="card" style="overflow-x:auto">
       <h2>รายชื่อผู้ตอบแบบประเมินความพึงพอใจ (${resps.length})</h2>
-      ${resps.length?`<table class="t"><thead><tr><th class="c">ที่</th><th>ชื่อ-สกุล</th><th>เพศ</th><th>อายุ</th><th>ระดับชั้น</th><th>ห้องเรียน</th><th class="num">ค่าเฉลี่ย</th><th></th></tr></thead><tbody>
+      ${resps.length?`<table class="t"><thead><tr><th class="c">ที่</th><th>ชื่อ-สกุล</th><th>เพศ</th><th>อายุ</th><th>${p.ptype==='staff'?'ตำแหน่ง':'ระดับชั้น'}</th><th>ห้องเรียน</th><th class="num">ค่าเฉลี่ย</th><th></th></tr></thead><tbody>
       ${resps.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.name)}</td><td>${esc(r.gender)}</td><td>${esc(r.age)}</td><td class="small">${esc(r.level||'')}</td><td class="small">${esc(r.room||r.occ||'')}</td>
         <td class="num">${f2(msd((r.scores||[]).filter(x=>x>=1&&x<=5)).mean)}</td><td class="num"><button class="btn ghost danger sm delr" data-id="${esc(r.id)}">ลบ</button></td></tr>`).join('')}</tbody></table>`
       :'<div class="empty">ยังไม่มีข้อมูล</div>'}
@@ -1993,12 +2011,12 @@ function buildReport(p, st, ts, photos, resps, set){
   if(st.n){
     add('p',{text:`ผู้ตอบแบบประเมินทั้งหมด ${st.n} คน วิเคราะห์ผลได้ดังนี้`});
     add('h3',{text:'ตอนที่ 1 ข้อมูลทั่วไปของผู้ตอบแบบประเมิน'});
-    for(const [nm,arr] of [['เพศ',st.gender],['อายุ',st.age],['ระดับชั้น',st.level],['ห้องเรียน',st.room]]){
+    for(const [nm,arr] of (p.ptype==='staff'?[['เพศ',st.gender],['อายุ',st.age],['ตำแหน่ง',st.level]]:[['เพศ',st.gender],['อายุ',st.age],['ระดับชั้น',st.level],['ห้องเรียน',st.room]])){
       cap(`จำนวนและร้อยละของผู้ตอบแบบประเมิน จำแนกตาม${nm}`);
       add('table',{head:[nm,'จำนวน (คน)','ร้อยละ'],widths:nm==='ห้องเรียน'?[64,18,18]:[50,25,25],align:['l','c','c'],
         rows:[...arr.map(r=>[r.label,r.n,f2(r.pct)]),['รวม',st.n,'100.00']],bold:[arr.length]});
       const top=[...arr].sort((a,b)=>b.n-a.n)[0];
-      if(top) add('p',{text:`จากตารางที่ ${tn} ผู้ตอบแบบประเมินส่วนใหญ่${({'เพศ':'เป็นเพศ','อายุ':'มีอายุ ','ระดับชั้น':'เรียนระดับ','ห้องเรียน':'เรียนอยู่ที่ '})[nm]}${top.label} จำนวน ${top.n} คน คิดเป็นร้อยละ ${f2(top.pct)}`});
+      if(top) add('p',{text:`จากตารางที่ ${tn} ผู้ตอบแบบประเมินส่วนใหญ่${({'เพศ':'เป็นเพศ','อายุ':'มีอายุ ','ตำแหน่ง':'ดำรงตำแหน่ง','ระดับชั้น':'เรียนระดับ','ห้องเรียน':'เรียนอยู่ที่ '})[nm]}${top.label} จำนวน ${top.n} คน คิดเป็นร้อยละ ${f2(top.pct)}`});
     }
     add('h3',{text:'ตอนที่ 2 ความพึงพอใจของผู้เข้าร่วมโครงการ'});
     cap('ค่าเฉลี่ยและส่วนเบี่ยงเบนมาตรฐานของความพึงพอใจของผู้เข้าร่วมโครงการ');

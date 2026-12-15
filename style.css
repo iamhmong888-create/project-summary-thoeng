@@ -325,3 +325,10 @@ table.wedt tr.wexc td{background:#fff6e5}
 a.nolink{text-decoration:none}
 main.wide{max-width:none;padding-left:24px;padding-right:24px}
 table.t.sticky thead th{position:sticky;top:var(--mbh,0px);z-index:2;box-shadow:0 1px 0 var(--line)}
+.audtabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.audtabs a{flex:1;min-width:200px;text-align:center;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:700;font-size:17px}
+.audtabs a.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.audtabs a.on.staff{background:#4a3f8f;border-color:#4a3f8f}
+.audtabs a .pill{background:#fff3cd;color:#7a5a00}
+.lhero.staff{background:#4a3f8f}
+.audnote{background:#efeafc;border:1px solid #c9bdf2;color:#3b2f7a;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:16px}
