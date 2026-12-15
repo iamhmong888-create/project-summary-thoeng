@@ -2155,6 +2155,7 @@ function paginate(B, opt={}){
         continue;
       }
       cur.appendChild(el);
+      if(typeof wrJustify==='function' && el.matches?.('.rp-p,.rp-li')) wrJustify(el); // กระจายบรรทัดให้ชิดกั้นหลัง
       if(over()){ cur.removeChild(el);
         // ย้ายเนื้อหาที่ต้องอยู่คู่กัน (หัวข้อ หรือส่วนที่ทำเครื่องหมาย keep) ไปหน้าใหม่ด้วย
         const carry=[]; let prev=cur.lastElementChild;
