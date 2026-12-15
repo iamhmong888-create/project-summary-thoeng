@@ -932,7 +932,33 @@ async function route(){
 /* ================================================================== */
 /*                         หน้าสำหรับผู้เรียน                           */
 /* ================================================================== */
+/* รหัสเข้าส่วนครูและบุคลากร (เก็บเป็นค่าแฮช ไม่เก็บรหัสจริงในโค้ด) — กันผู้เรียนกดเข้าไปทำเล่น */
+const TGATE_HASH='f261990dc988d2f97d2a8826623123cf06e70a24befa98bbaa14e6a04cde1e84';
+const TGATE_KEY='psum-tgate'; const TGATE_DAYS=30;
+async function sha256hex(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function tgateOk(){ if(MODE==='admin'&&S.user) return true; try{ const v=JSON.parse(localStorage.getItem(TGATE_KEY)||'null'); return !!v && v.h===TGATE_HASH && Date.now()<v.until; }catch(e){ return false; } }
+// แสดงช่องกรอกรหัส แล้วคืนค่า true เมื่อผ่าน (ถ้ายังไม่ผ่าน จะวาดหน้ากรอกรหัสแทนและคืนค่า false)
+function teacherGate(){
+  if(tgateOk()) return true;
+  app.innerHTML=`<div class="sv"><div class="row" style="margin-bottom:8px"><a href="#" class="backbtn">← กลับหน้าผู้เรียน</a></div>
+    <form class="card" id="tgf" style="text-align:center;padding:28px 20px;border-top:6px solid #4a3f8f">
+      <div style="font-size:42px">👩‍🏫🔒</div><h2 style="margin:6px 0">สำหรับครูและบุคลากร</h2>
+      <p class="muted">กรุณากรอกรหัสเข้าใช้งานส่วนของครูและบุคลากร</p>
+      <input type="password" id="tgin" inputmode="numeric" autocomplete="off" placeholder="รหัสเข้าใช้งาน" style="max-width:260px;margin:0 auto 10px;text-align:center;font-size:20px;letter-spacing:2px">
+      <div><button class="btn" style="background:#4a3f8f;border-color:#4a3f8f;font-size:17px;padding:10px 28px">เข้าสู่ส่วนครู</button></div>
+      <div class="err" id="tgerr" style="margin-top:8px"></div>
+      <p class="muted small" style="margin-top:12px">ผู้เรียน ไม่ต้องเข้าส่วนนี้ — กด "กลับหน้าผู้เรียน"</p></form></div>`;
+  $('#tgin').focus();
+  $('#tgf').onsubmit=async e=>{ e.preventDefault();
+    const v=$('#tgin').value.replace(/[\s-]/g,'');
+    if(v && await sha256hex('psum-teacher:'+v)===TGATE_HASH){
+      try{ localStorage.setItem(TGATE_KEY,JSON.stringify({h:TGATE_HASH,until:Date.now()+TGATE_DAYS*86400000})); }catch(x){}
+      route(); }
+    else { $('#tgerr').textContent='รหัสไม่ถูกต้อง'; $('#tgin').select(); } };
+  return false;
+}
 async function renderLearnerHome(aud='learner'){
+  if(aud==='staff' && !teacherGate()) return;
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
   let all=await S.store.listPublic(); const pick=l=>l.filter(d=>(d.aud||'learner')===aud); let list=pick(all);
   const nStaff=all.filter(d=>d.aud==='staff').length;
@@ -968,6 +994,7 @@ async function renderJoin(id){
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
   let d=await S.store.getPublic(id);
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบโครงการ</h2><p>ลิงก์อาจไม่ถูกต้อง กรุณาสแกน QR Code อีกครั้ง</p><a href="#" class="backbtn">← โครงการทั้งหมด</a></div>'; return; }
+  if(d.aud==='staff' && !teacherGate()) return;
   setAud(d.aud); saveInfo({lastProject:id});
   let exp=false;
   const btn=(href,ic,t,open,sub,done)=>`<a class="bigbtn ${open?'':'off'}" href="${href}"><span class="ic">${ic}</span><span style="flex:1">${t}<small>${open?sub:(exp?'ปิดรับแล้ว':'ยังไม่เปิดให้ทำ · หน้านี้จะอัปเดตเองเมื่อครูเปิด')}</small></span>${done?'<span class="donetag">✓ ทำแล้ว</span>':''}</a>`;
@@ -1006,8 +1033,8 @@ function roomSelect(classes, sel){
 /* ช่องข้อมูลผู้เรียน (ใช้ทั้งแบบทดสอบและแบบประเมิน) */
 function learnerFields(classes, pre, opt){
   const v=pre||{};
-  return `<div class="q" data-req="prefix"><div class="qt">คำนำหน้า</div>${chipsHTML('prefix',PREFIXES,v.prefix)}</div>
-    <div class="q" data-req="name"><div class="qt">ชื่อ-สกุล <span class="muted small">(ไม่ต้องพิมพ์คำนำหน้า)</span></div><input type="text" name="name" maxlength="150" value="${esc(v.name||'')}" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></div>
+  return `${opt.noName?'':`<div class="q" data-req="prefix"><div class="qt">คำนำหน้า</div>${chipsHTML('prefix',PREFIXES,v.prefix)}</div>`}
+    ${opt.noName?'':`<div class="q" data-req="name"><div class="qt">ชื่อ-สกุล <span class="muted small">(ไม่ต้องพิมพ์คำนำหน้า)</span></div><input type="text" name="name" maxlength="150" value="${esc(v.name||'')}" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></div>`}
     ${opt.sid?`<div class="q" data-req="sid"><div class="qt">รหัสนักศึกษา</div><input type="text" name="sid" maxlength="30" inputmode="numeric" value="${esc(v.sid||'')}"></div>`:''}
     ${opt.gender?`<div class="q" data-req="gender"><div class="qt">เพศ</div>${chipsHTML('gender',GENDERS,v.gender)}</div>`:''}
     ${opt.age?`<div class="q" data-req="age"><div class="qt">อายุ</div>${chipsHTML('age',AGES,v.age)}</div>`:''}
@@ -1034,7 +1061,7 @@ async function renderTest(id, kind){
   const [d, classes]=await Promise.all([S.store.getPublic(id), S.store.getClasses()]);
   const label=kind==='pre'?'แบบทดสอบก่อนเรียน':'แบบทดสอบหลังเรียน';
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบแบบทดสอบ</h2></div>'; return; }
-  const forStaff=d.aud==='staff'; setAud(d.aud);
+  const forStaff=d.aud==='staff'; if(forStaff && !teacherGate()) return; setAud(d.aud);
   const staffEntry = MODE==='admin' && S.user;
   if(isExpired(d) && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${label}</h2><p>${esc(d.title)}</p><p>ปิดรับแล้ว เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน</p>${backLink(id)}</div>`; return; }
   if(!d.test[kind+'Open'] && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${label}</h2><p>${esc(d.title)}</p><p>แบบทดสอบนี้ยังไม่เปิดหรือปิดรับแล้ว</p>${backLink(id)}</div>`; return; }
@@ -1087,7 +1114,7 @@ async function renderSurvey(id){
   app.innerHTML='<div class="empty">กำลังโหลดแบบประเมิน…</div>';
   const [d, classes]=await Promise.all([S.store.getPublic(id), S.store.getClasses()]);
   if(!d){ app.innerHTML='<div class="card sv"><h2>ไม่พบแบบประเมิน</h2><p>ลิงก์อาจไม่ถูกต้อง กรุณาสแกน QR Code อีกครั้ง</p></div>'; return; }
-  const forStaff=d.aud==='staff'; setAud(d.aud);
+  const forStaff=d.aud==='staff'; if(forStaff && !teacherGate()) return; setAud(d.aud);
   const staffEntry = MODE==='admin' && S.user;
   if(isExpired(d) && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${esc(d.title)}</h2><p>แบบประเมินนี้ปิดรับแล้ว เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน</p>${backLink(id)}</div>`; return; }
   if(!d.sat.open && !staffEntry){ app.innerHTML=`<div class="card sv"><h2>${esc(d.title)}</h2><p>แบบประเมินนี้ปิดรับคำตอบแล้ว ขอบคุณที่ให้ความสนใจ</p>${backLink(id)}</div>`; return; }
@@ -1100,8 +1127,8 @@ async function renderSurvey(id){
       <div class="muted small">${esc(d.dateText)}${d.location?' · '+esc(d.location):''}</div></div>
     ${forStaff?'<div class="audnote">👩‍🏫 แบบประเมินสำหรับ<b>ครูและบุคลากร</b></div>':''}
     <h3>ตอนที่ 1 ข้อมูลผู้ตอบแบบประเมิน</h3>
-    ${!staffEntry&&!S.fresh&&saved.name?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">เครื่องนี้กรอกข้อมูลของ <b>${esc((saved.prefix||'')+saved.name)}</b> ไว้ให้ <span class="spacer"></span><button type="button" class="btn ghost sm" id="clearMe">👥 ไม่ใช่ฉัน / ให้คนอื่นทำ</button></div>`:''}
-    ${learnerFields(classes, S.fresh?{}:saved, {gender:true, age:true, staff:forStaff})}
+    ${!forStaff&&!staffEntry&&!S.fresh&&saved.name?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">เครื่องนี้กรอกข้อมูลของ <b>${esc((saved.prefix||'')+saved.name)}</b> ไว้ให้ <span class="spacer"></span><button type="button" class="btn ghost sm" id="clearMe">👥 ไม่ใช่ฉัน / ให้คนอื่นทำ</button></div>`:''}
+    ${learnerFields(classes, S.fresh?{}:saved, {gender:true, age:true, staff:forStaff, noName:forStaff})}
     <h3>ตอนที่ 2 ความพึงพอใจต่อโครงการ</h3>
     <p class="muted small" style="margin-top:0">5 = มากที่สุด · 4 = มาก · 3 = ปานกลาง · 2 = น้อย · 1 = น้อยที่สุด</p>
     ${d.sat.items.map(it=>{ if(it.t==='h') return `<div style="font-weight:700;margin:14px 0 6px">${esc(it.text)}</div>`;
@@ -1118,12 +1145,12 @@ async function renderSurvey(id){
     const first=checkRequired(f);
     if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); $('#serr').textContent='กรุณาตอบให้ครบทุกข้อ'; return; }
     const val=n=>$(`input[name="${n}"]:checked`,f)?.value||'';
-    const info={prefix:val('prefix'), name:normName(f.name.value), level:val('level'), room:f.room?f.room.value:''};
+    const info={prefix:val('prefix'), name:f.name?normName(f.name.value):'', level:val('level'), room:f.room?f.room.value:''};
     const r={ name:info.prefix+info.name, gender:val('gender'), age:val('age'), level:info.level, room:info.room,
       scores:Array.from({length:nq},(_,k)=>+val('s'+k)), comment:f.comment.value.trim(), at:Date.now() };
     $('#sbtn').disabled=true; $('#serr').textContent='กำลังส่ง…';
     try{
-      await S.store.addResponse(id,r); if(!staffEntry){ saveInfo(info); markDone(id,'sat'); }
+      await S.store.addResponse(id,r); if(!staffEntry){ saveInfo(forStaff?{level:info.level}:info); markDone(id,'sat'); }
       app.innerHTML=`<div class="card sv" style="text-align:center;padding:40px 20px"><div style="font-size:48px">🙏</div><h2>ขอบคุณที่ตอบแบบประเมิน</h2>
         <p class="muted">${esc(d.title)}</p><div class="row" style="justify-content:center">${staffEntry?'<button class="btn ghost" id="again">บันทึกของผู้เข้าร่วมคนถัดไป</button>':'<button class="btn" id="again">👥 ให้คนถัดไปทำต่อ (เครื่องนี้)</button>'}${backLink(id)}</div></div>`;
       if($('#again')) $('#again').onclick=()=>{ S.fresh=true; renderSurvey(id); }; window.scrollTo(0,0);
