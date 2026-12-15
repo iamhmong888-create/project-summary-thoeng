@@ -283,7 +283,8 @@ function checkStaffRows(rows){
 /* ------------------------------------------------------------------ */
 /* ปิดรับจากผู้เรียนอัตโนมัติ เมื่อพ้นวันจัดกิจกรรมไปแล้ว 3 วัน (นับจากวันสิ้นสุด หรือวันเริ่มถ้าไม่มีวันสิ้นสุด) */
 const CLOSE_AFTER_DAYS = 3;
-function closeAtOf(p){ const d=p.endDate||p.startDate; if(!d) return null; const t=new Date(d+'T23:59:59'); if(isNaN(t)) return null; return t.getTime()+CLOSE_AFTER_DAYS*86400000; }
+// closeOverride: ผู้ดูแลเปิดรับต่อ (เวลาปิดใหม่) หรือปิดรับเอง — ถ้าไม่ได้ตั้งไว้ ปิดอัตโนมัติหลังวันสิ้นสุด 3 วัน
+function closeAtOf(p){ if(p.closeOverride!=null) return p.closeOverride; const d=p.endDate||p.startDate; if(!d) return null; const t=new Date(d+'T23:59:59'); if(isNaN(t)) return null; return t.getTime()+CLOSE_AFTER_DAYS*86400000; }
 const isExpired = x => !!(x && x.closeAt && Date.now()>x.closeAt);
 const createdOf = p => p.createdAt || p.updatedAt || 0;
 const byNewest = (a,b)=>createdOf(b)-createdOf(a);
@@ -1508,7 +1509,7 @@ async function renderHome(){
     $('#list').innerHTML = rows.length ? `<table class="t"><thead><tr><th>โครงการ</th><th>ปีงบ</th><th>วันที่</th><th>ผู้รับผิดชอบ</th><th class="num">งบประมาณ (บาท)</th><th class="c">เปิดรับ</th></tr></thead><tbody>
       ${rows.map(p=>`<tr class="link ${isExpired({closeAt:closeAtOf(p)})?'expired':''}" data-id="${esc(p.id)}"><td><b>${esc(p.name)}</b><div class="muted small">${esc(p.location||'')}</div></td>
         <td class="small">${esc(p.fiscalYear||'')}</td><td class="small">${esc(thDate(p.startDate))}</td><td class="small">${esc(p.responsible||p.ownerName||'')}</td>
-        <td class="num">${money(p.budgetPlanned)}</td><td class="c small">${isExpired({closeAt:closeAtOf(p)})?'<span class="pill gray">ปิดรับอัตโนมัติ</span>':[p.test?.preOpen&&'ก่อน',p.test?.postOpen&&'หลัง',p.surveyOpen!==false&&'ประเมิน'].filter(Boolean).map(x=>`<span class="pill">${x}</span>`).join(' ')||'<span class="pill off">ปิด</span>'}</td></tr>`).join('')}
+        <td class="num">${money(p.budgetPlanned)}</td><td class="c small">${isExpired({closeAt:closeAtOf(p)})?(p.closeOverride!=null?'<span class="pill gray">ปิดรับแล้ว</span>':'<span class="pill gray">ปิดรับอัตโนมัติ</span>'):[p.test?.preOpen&&'ก่อน',p.test?.postOpen&&'หลัง',p.surveyOpen!==false&&'ประเมิน'].filter(Boolean).map(x=>`<span class="pill">${x}</span>`).join(' ')||'<span class="pill off">ปิด</span>'}</td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">ยังไม่มีโครงการ${q||fy||mine?'ที่ตรงกับเงื่อนไข':''}<br><br><a class="btn" href="#new">+ สร้างโครงการ</a></div>`;
     $$('#list tr.link').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
   };
@@ -1755,7 +1756,13 @@ async function renderProject(id, keep=false){
       <div class="stat"><div class="k">งบประมาณใช้จริง</div><div class="v">${money(p.budgetSpent)}</div><div class="s">จาก ${money(p.budgetPlanned)} บาท (ร้อยละ ${f2(pct(num(p.budgetSpent),num(p.budgetPlanned)))})</div></div>
     </div>
 
-    ${isExpired({closeAt:closeAtOf(p)})?`<div class="note"><b>ปิดรับจากผู้เรียนอัตโนมัติแล้ว</b> เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน (ปิดเมื่อ ${new Date(closeAtOf(p)).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})}) — ครูและแอดมินยังบันทึกผลจากกระดาษ แก้ไข และออกรายงานได้ตามปกติ ถ้าต้องการเปิดให้ผู้เรียนอีก ให้แก้วันสิ้นสุดของโครงการ</div>`:''}
+    ${(()=>{ const ca=closeAtOf(p); const exp=isExpired({closeAt:ca}); const fd=t=>new Date(t).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}); const ov=p.closeOverride!=null;
+      const adm=isAdmin()?`<div class="row" style="margin-top:8px;gap:6px;align-items:center">${exp
+        ?`<b>🔓 เปิดรับต่อ</b> <select id="reopenDays" style="width:auto">${[1,3,7,14,30].map(n=>`<option value="${n}" ${n===7?'selected':''}>${n} วัน</option>`).join('')}</select><button class="btn sm" id="reopenP">เปิดโครงการ</button>`
+        :`<button class="btn ghost sm danger" id="closeP">🔒 ปิดโครงการทันที</button>`}${ov?`<button class="btn ghost sm" id="autoP" title="กลับไปปิดอัตโนมัติหลังวันสิ้นสุด 3 วัน">↺ ใช้การปิดอัตโนมัติ</button>`:''}</div>`:'';
+      if(exp) return `<div class="note"><b>ปิดรับจากผู้เรียนแล้ว</b> ${ov?`(ผู้ดูแลปิดเมื่อ ${fd(ca)})`:`เนื่องจากเลยวันจัดกิจกรรมมาเกิน 3 วัน (ปิดเมื่อ ${fd(ca)})`} — ครูและแอดมินยังบันทึกผลจากกระดาษ แก้ไข และออกรายงานได้ตามปกติ${isAdmin()?'':' หากต้องการเปิดให้ผู้เรียนอีก ติดต่อผู้ดูแลระบบ'}${adm}</div>`;
+      if(ov) return `<div class="note" style="background:#e8f5ee;border-color:#9fd3b8"><b>🔓 ผู้ดูแลเปิดรับต่อ</b> ถึงวันที่ ${fd(ca)} (ปิดอัตโนมัติเมื่อครบกำหนด)${adm}</div>`;
+      return isAdmin()&&ca?`<div class="muted small" style="margin:-6px 0 12px">ปิดรับจากผู้เรียนอัตโนมัติ ${fd(ca)}${adm.replace('margin-top:8px','margin-top:4px')}</div>`:''; })()}
     <div class="card">
       <h2>QR Code สำหรับผู้เรียน</h2>
       <div class="qr">
@@ -1863,6 +1870,10 @@ async function renderProject(id, keep=false){
     else { if(!nQ){ toast('ยังไม่มีข้อสอบ — กด "สร้างแบบทดสอบ" ก่อน'); return; } p.test={...T,[k+'Open']:!T[k+'Open']}; }
     await S.store.saveProject(p); renderProject(id,true);
   });
+  const setClose=async(v,msg)=>{ p.closeOverride=v; await S.store.saveProject(p); toast(msg); renderProject(id,true); };
+  if($('#reopenP')) $('#reopenP').onclick=()=>{ const n=+$('#reopenDays').value||7; const t=new Date(); t.setHours(23,59,59,0); setClose(t.getTime()+n*86400000,`เปิดโครงการให้ผู้เรียนต่ออีก ${n} วันแล้ว`); };
+  if($('#closeP')) $('#closeP').onclick=async()=>{ if(await ask('ปิดรับแบบทดสอบและแบบประเมินจากผู้เรียนทันที?','ปิดโครงการ')) setClose(Date.now()-1000,'ปิดโครงการแล้ว'); };
+  if($('#autoP')) $('#autoP').onclick=()=>setClose(null,'กลับไปใช้การปิดอัตโนมัติแล้ว');
   if($('#delP')) $('#delP').onclick=async()=>{ if(await ask(`ลบ "${p.name}" รวมทั้งแบบทดสอบ แบบประเมิน และภาพทั้งหมด? ลบแล้วกู้คืนไม่ได้`,'ลบโครงการ')){ await S.store.deleteProject(id); toast('ลบแล้ว'); location.hash='home'; } };
   // ลบผู้เรียน: ถามต่อว่าจะลบข้อมูลของคนเดียวกันในอีกส่วนด้วยหรือไม่ (จับคู่จากชื่อ หรือรหัสนักศึกษา)
   const sameName=(a,b)=>nameKey(a)===nameKey(b);
