@@ -94,7 +94,7 @@ table.t tr.link:hover td{background:#f7faf8}
 .paper .rp-pb{border-top:2px dashed #cfd6d2;margin:40px -60px 30px -80px}
 .paper .rp-h2{font-weight:700;margin:14px 0 4px}
 .paper .rp-p{text-indent:2.5em;margin:0 0 2px}
-.paper .rp-li{padding-left:2.5em;margin:0}
+.paper .rp-li{padding-left:0;text-indent:2.5em;margin:0}
 .paper .rp-cap{font-weight:700;margin:10px 0 4px}
 .paper table{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:15px}
 .paper table th,.paper table td{border:1px solid #888;padding:3px 6px}
