@@ -944,11 +944,13 @@ function teacherGate(){
     <form class="card" id="tgf" style="text-align:center;padding:28px 20px;border-top:6px solid #4a3f8f">
       <div style="font-size:42px">👩‍🏫🔒</div><h2 style="margin:6px 0">สำหรับครูและบุคลากร</h2>
       <p class="muted">กรุณากรอกรหัสเข้าใช้งานส่วนของครูและบุคลากร</p>
-      <input type="password" id="tgin" inputmode="numeric" autocomplete="off" placeholder="รหัสเข้าใช้งาน" style="max-width:260px;margin:0 auto 10px;text-align:center;font-size:20px;letter-spacing:2px">
+      <div style="position:relative;max-width:260px;margin:0 auto 10px"><input type="password" id="tgin" inputmode="numeric" autocomplete="off" placeholder="รหัสเข้าใช้งาน" style="width:100%;margin:0;text-align:center;font-size:20px;letter-spacing:2px;padding-right:44px;padding-left:44px">
+        <button type="button" id="tgeye" title="แสดงรหัส" aria-label="แสดงรหัส" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:22px;cursor:pointer;padding:4px 6px;line-height:1">👁️</button></div>
       <div><button class="btn" style="background:#4a3f8f;border-color:#4a3f8f;font-size:17px;padding:10px 28px">เข้าสู่ส่วนครู</button></div>
       <div class="err" id="tgerr" style="margin-top:8px"></div>
       <p class="muted small" style="margin-top:12px">ผู้เรียน ไม่ต้องเข้าส่วนนี้ — กด "กลับหน้าผู้เรียน"</p></form></div>`;
   $('#tgin').focus();
+  $('#tgeye').onclick=()=>{ const i=$('#tgin'); const show=i.type==='password'; i.type=show?'text':'password'; $('#tgeye').textContent=show?'🙈':'👁️'; $('#tgeye').title=show?'ซ่อนรหัส':'แสดงรหัส'; i.focus(); };
   $('#tgf').onsubmit=async e=>{ e.preventDefault();
     const v=$('#tgin').value.replace(/[\s-]/g,'');
     if(v && await sha256hex('psum-teacher:'+v)===TGATE_HASH){
