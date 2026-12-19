@@ -5,7 +5,7 @@
    ===================================================================== */
 const PAGE_MODE = window.APP_MODE || 'learner';
 let MODE = PAGE_MODE;
-const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf','write','wpdf','aplan','apdata'];
+const ADMIN_VIEWS = ['find','password','login','setup','home','new','edit','p','r','test','org','staff','rooms','summary','sumpdf','write','wpdf','aplan','apdata','arep'];
 const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
 const DOCX_URL = 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js';
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -874,7 +874,7 @@ function drawHeader(){
     <nav>${S.user?`<span class="who">👤 ${esc(S.user.name)}${isAdmin()?' (ผู้ดูแล)':''}</span><a href="#password">🔑 เปลี่ยนรหัสผ่าน</a><button id="logoutBtn">ออกจากระบบ</button>`:''}
       ${!S.firebase?'<span class="badge">โหมดทดลอง</span>':''}</nav>`;
   if(S.user){
-    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
+    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}${typeof renderAnnual==='function'?'<a href="#arep" data-v="arep">📗 สรุปผลการดำเนินงานประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
     mb.style.display=''; markMenu();
   }
   if($('#logoutBtn')) $('#logoutBtn').onclick=async()=>{ await S.store.logout(); S.user=null; drawHeader(); location.hash='login'; route(); };
@@ -920,6 +920,7 @@ async function route(){
     if(view==='wpdf' && typeof renderWriterPdf==='function') return await renderWriterPdf(id);
     if(view==='aplan' && typeof renderPlan==='function') return await renderPlan();
     if(view==='apdata' && typeof renderPlanData==='function') return await renderPlanData();
+    if(view==='arep' && typeof renderAnnual==='function') return await renderAnnual();
     return await renderHome();
   }catch(e){
     console.error(e);

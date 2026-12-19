@@ -332,3 +332,7 @@ table.t.sticky thead th{position:sticky;top:var(--mbh,0px);z-index:2;box-shadow:
 .audtabs a .pill{background:#fff3cd;color:#7a5a00}
 .lhero.staff{background:#4a3f8f}
 .audnote{background:#efeafc;border:1px solid #c9bdf2;color:#3b2f7a;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:16px}
+.wpage .apimgs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
+.wpage .apimgs figure{margin:0;text-align:center}
+.wpage .apimgs img{width:100%;height:5.6cm;object-fit:cover;border:1px solid #999}
+.wpage .apimgs figcaption{font-size:14pt;line-height:1.2;margin-top:2px}

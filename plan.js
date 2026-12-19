@@ -124,9 +124,10 @@ function apBlockHTML(b){
     case 'apright': return `<div class="apright">${b.lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
     case 'aptocrow': return `<div class="aptocrow" style="padding-left:${b.lv*1.2}em${b.lv===0?';font-weight:700':''}"><span>${esc(b.t)}</span><span class="dots"></span><span>${esc(b.pg)}</span></div>`;
     case 'aptochead': return `<div style="text-align:right;font-weight:700">หน้า</div>`;
-    case 'apcover': return `<div class="apcover"><img src="logo.png" alt=""><div class="t1">แผนปฏิบัติการประจำปีงบประมาณ</div><div class="t1">พ.ศ. ${esc(b.fy)}</div>
+    case 'apcover': return `<div class="apcover"><img src="logo.png" alt="">${(b.title||['แผนปฏิบัติการประจำปีงบประมาณ','พ.ศ. '+b.fy]).map(t=>`<div class="t1">${esc(t)}</div>`).join('')}
       <div class="t2">${esc(b.org)}</div><div class="t3">สำนักงานส่งเสริมการเรียนรู้ประจำจังหวัดเชียงราย</div><div class="t3">กรมส่งเสริมการเรียนรู้ กระทรวงศึกษาธิการ</div></div>`;
     case 'pbreak': return '';
+    case 'apimgs': return `<div class="apimgs">${b.items.map(ph=>`<figure><img src="${ph.data}" alt="">${ph.caption?`<figcaption>${esc(ph.caption)}</figcaption>`:''}</figure>`).join('')}</div>`;
   }
   return '';
 }
@@ -155,7 +156,7 @@ function apPaginate(fy, book){
   const tocBlocks=[{k:'c',t:'สารบัญ',b:true,sz:20},{k:'aptochead'},...[...entries,...bodyEntries].map(e=>({k:'aptocrow',...e}))];
   const tocP=run([{blocks:tocBlocks,m:apM()}]);
   const all=[...coverP.map(p=>({...p,lab:''})),...frontP.map((p,i)=>({...p,lab:AP_LET[i]})),...tocP.map((p,i)=>({...p,lab:AP_LET[frontP.length+i]})),...bodyP.map((p,i)=>({...p,lab:String(i+1)}))];
-  all.forEach(p=>{ if(!p.lab) return; const h=document.createElement('div'); h.className='aphead'; h.innerHTML=`แผนปฏิบัติการประจำปี พ.ศ.${esc(fy)}<span class="apbar"></span><span>${esc(p.lab)}</span>`; p.el.appendChild(h); });
+  all.forEach(p=>{ if(!p.lab) return; const h=document.createElement('div'); h.className='aphead'; h.innerHTML=`${esc(book.head||'แผนปฏิบัติการประจำปี พ.ศ.'+fy)}<span class="apbar"></span><span>${esc(p.lab)}</span>`; p.el.appendChild(h); });
   return {pages:all, hosts, entries:[...entries,...bodyEntries], tocBlocks};
 }
 async function apBuildPdf(fy, book, onProgress=()=>{}){
@@ -196,7 +197,7 @@ async function apDocx(fy, book, filename){
   await wrDocx({}, filename, {secs, features:{updateFields:true},
     pageProps:sec=>sec.kind==='cover'?{}:{pageNumbers:{start:1,formatType:sec.kind==='front'?window.docx.NumberFormat.THAI_LETTERS:window.docx.NumberFormat.DECIMAL}},
     secProps:(sec,{D,R,F})=>sec.kind==='cover'?{headers:{default:new D.Header({children:[new D.Paragraph({children:[]})]})}}:
-      {headers:{default:new D.Header({children:[new D.Paragraph({alignment:D.AlignmentType.RIGHT,children:[R(`แผนปฏิบัติการประจำปี พ.ศ.${fy}  `,{sz:28}),R('▌',{sz:28,color:'38A169'}),new D.TextRun({children:['  ',D.PageNumber.CURRENT],font:F,size:28})]})]})}}});
+      {headers:{default:new D.Header({children:[new D.Paragraph({alignment:D.AlignmentType.RIGHT,children:[R(`${book.head||'แผนปฏิบัติการประจำปี พ.ศ.'+fy}  `,{sz:28}),R('▌',{sz:28,color:'38A169'}),new D.TextRun({children:['  ',D.PageNumber.CURRENT],font:F,size:28})]})]})}}});
 }
 function apDocxBlock(b,{D,R,para,tw,AL,cwid,ch}){
   const A=AP_DOCX_ASSETS||{};
@@ -206,11 +207,21 @@ function apDocxBlock(b,{D,R,para,tw,AL,cwid,ch}){
     case 'apright': b.lines.forEach(l=>ch.push(para([R(l)],{al:D.AlignmentType.CENTER,left:tw(7)}))); break;
     case 'aptochead': ch.push(para([R('\tหน้า',{b:1})],{tabs:[{type:D.TabStopType.RIGHT,position:cwid}]})); break;
     case 'aptocrow': ch.push(para([R(b.t,{b:b.lv===0}),R('\t'),...(b.id?[new D.PageReference(b.id)]:[R(b.pg||'')])],{left:tw(0.6*b.lv),tabs:[{type:D.TabStopType.RIGHT,position:cwid,leader:'dot'}]})); break;
+    case 'apimgs': {
+      const NB={style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
+      const cw=Math.floor((cwid/15-12)/2); // พิกเซลต่อรูป (2 รูปต่อแถว)
+      const cell=ph=>{ const bin=atob(String(ph.data).split(',')[1]||''); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+        const w=Math.min(cw,ph.w||cw), h=Math.min(Math.round(w*(ph.h||3)/(ph.w||4)),200), w2=Math.round(h*(ph.w||4)/(ph.h||3));
+        return new D.TableCell({borders:{top:NB,bottom:NB,left:NB,right:NB},children:[new D.Paragraph({alignment:D.AlignmentType.CENTER,children:[new D.ImageRun({data:u,transformation:{width:w2,height:h}})]}),
+          ...(ph.caption?[para([R(ph.caption,{sz:28})],{al:D.AlignmentType.CENTER})]:[])]}); };
+      const rows=[]; for(let i=0;i<b.items.length;i+=2){ const a=b.items.slice(i,i+2); rows.push(new D.TableRow({cantSplit:true,children:[cell(a[0]), a[1]?cell(a[1]):new D.TableCell({borders:{top:NB,bottom:NB,left:NB,right:NB},children:[new D.Paragraph({children:[]})]})]})); }
+      ch.push(new D.Table({width:{size:cwid,type:D.WidthType.DXA},columnWidths:[Math.floor(cwid/2),Math.floor(cwid/2)],rows}));
+      break; }
     case 'apcover':
       for(let i=0;i<2;i++) ch.push(para([R('')]));
       if(A.logo) ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,children:[new D.ImageRun({data:A.logo,transformation:{width:170,height:170}})]}));
       for(let i=0;i<3;i++) ch.push(para([R('')]));
-      ch.push(para([R('แผนปฏิบัติการประจำปีงบประมาณ',{b:1,sz:64})],{al:D.AlignmentType.CENTER}),para([R('พ.ศ. '+b.fy,{b:1,sz:64})],{al:D.AlignmentType.CENTER}));
+      (b.title||['แผนปฏิบัติการประจำปีงบประมาณ','พ.ศ. '+b.fy]).forEach(t=>ch.push(para([R(t,{b:1,sz:64})],{al:D.AlignmentType.CENTER})));
       for(let i=0;i<6;i++) ch.push(para([R('')]));
       ch.push(para([R(b.org,{b:1,sz:44})],{al:D.AlignmentType.CENTER}),para([R('สำนักงานส่งเสริมการเรียนรู้ประจำจังหวัดเชียงราย',{b:1,sz:40})],{al:D.AlignmentType.CENTER}),para([R('กรมส่งเสริมการเรียนรู้ กระทรวงศึกษาธิการ',{b:1,sz:40})],{al:D.AlignmentType.CENTER}));
       break;
