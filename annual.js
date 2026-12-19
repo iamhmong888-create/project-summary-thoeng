@@ -61,23 +61,23 @@ function arProject(it, n, groupName, first, fy){
   B.push({k:'h',t:'3. หลักการและเหตุผล'});
   const rat=wrLinesOf(P?P.rationale:pr.rationale); B.push(...(rat.length?rat.map(t=>({k:'p',t})):[L([])]));
   // 4. วัตถุประสงค์
-  B.push({k:'h',t:'4. วัตถุประสงค์'},L(wrLinesOf(P?P.objectives:pr.objectives).map((t,i)=>({lv:1,t:`4.${i+1} ${t.replace(/^\d+[.)]\s*/,'')}`}))));
+  { const ob=wrLinesOf(P?P.objectives:pr.objectives); B.push({k:'h',t:'4. วัตถุประสงค์'},...(ob.length?ob.map((t,i)=>({k:'p',t:`4.${i+1} ${t.replace(/^\d+[.)]\s*/,'')}`})):[L([])])); }
   // 5. กลุ่มเป้าหมาย
   const tg=P?wrTG(P):(pr.targetGroup||'กลุ่มเป้าหมาย'), tq=num(P?P.n:pr.targetQty);
-  B.push({k:'h',t:'5. กลุ่มเป้าหมาย/เป้าหมายและตัวชี้วัด'},L([{lv:1,t:`5.1 กลุ่มเป้าหมาย ${tg}${tq?` จำนวน ${tq} คน`:''}`}]));
+  B.push({k:'h',t:'5. กลุ่มเป้าหมาย/เป้าหมายและตัวชี้วัด'},{k:'p',t:`5.1 กลุ่มเป้าหมาย ${tg}${tq?` จำนวน ${tq} คน`:''}`});
   if(P){ const o=wrLinesOf(P.outText), oc=wrLinesOf(P.outcText);
-    if(o.length) B.push(L([{lv:1,t:'5.2 เชิงผลผลิต (Output)'},...o.map(t=>({lv:2,t}))]));
-    if(oc.length) B.push(L([{lv:1,t:`5.${o.length?3:2} เชิงผลลัพธ์ (Outcomes)`},...oc.map(t=>({lv:2,t}))])); }
+    if(o.length) B.push({k:'p',t:'5.2 เชิงผลผลิต (Output) '+o.join(' ')});
+    if(oc.length) B.push({k:'p',t:`5.${o.length?3:2} เชิงผลลัพธ์ (Outcomes) `+oc.join(' ')}); }
   // 6. ระยะเวลา
   const s0=P?P.start:pr.startDate, e0=P?P.end:pr.endDate;
-  B.push({k:'h',t:'6. ระยะเวลาเริ่มต้นและสิ้นสุดโครงการ'},L([{lv:1,t:wrRange(s0,e0)||'-'}]));
+  B.push({k:'h',t:'6. ระยะเวลาเริ่มต้นและสิ้นสุดโครงการ'},{k:'p',t:wrRange(s0,e0)||'-'});
   // 7. ผลการจัดกิจกรรม
   B.push({k:'h',t:'7. ผลการจัดกิจกรรมที่ดำเนินการทั้งหมดของโครงการ'});
   const acts=P?(P.acts||[]).map(a=>a.name).filter(Boolean):wrLinesOf(pr.method);
   const loc=pr.location||P?.location||'';
   const who=it.type==='staff'?'ผู้เข้าร่วมกิจกรรม':'ผู้เรียน';
   const org=S.settings.org||'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเทิง';
-  B.push({k:'p',t:`ในปีงบประมาณ พ.ศ. ${fy} ${org} ได้ดำเนินการจัดกิจกรรมตาม${name} ให้กับ${tg} จำนวน ${acts.length||1} กิจกรรม ดังนี้`});
+  B.push({k:'p',t:`ในปีงบประมาณ พ.ศ. ${fy} ${org} ได้ดำเนินการจัดกิจกรรมตาม${name} ให้กับ${tg} ดังนี้`});
   B.push({k:'p',t:`ระหว่างวันที่ ${wrRange(pr.startDate||s0, pr.endDate||e0)||'……………………'} จัดกิจกรรม${name.replace(/^โครงการ/,'')}${loc?` ณ ${loc}`:''} โดยให้${who}${acts.length?`ร่วมกิจกรรม ได้แก่ ${acts.map(a=>a.replace(/^\d+(\.\d+)*[.)]?\s*/,'')).join(' ')}`:'ร่วมกิจกรรมตามโครงการ'} ซึ่งสรุปผลการจัดกิจกรรม ดังนี้`});
   const R=[];
   if(st && (st.actual||st.n)){
@@ -95,9 +95,9 @@ function arProject(it, n, groupName, first, fy){
       `2) ผู้เข้าร่วมกิจกรรมเป็นไปตามวัตถุประสงค์ของกิจกรรม จำนวน ${AR_DOTS} คน คิดเป็นร้อยละ ${AR_DOTS}`,
       `3) ความพึงพอใจของผู้ร่วมกิจกรรมระดับดีขึ้นไป ร้อยละ ${AR_DOTS} อยู่ในระดับ ${AR_DOTS}`);
   }
-  B.push(L(R.map(t=>({lv:1,t}))));
+  B.push(...R.map(t=>({k:'p',t}))); // ข้อย่อย: ย่อหน้าบรรทัดแรก บรรทัดถัดไปชิดกั้นหน้า
   const ph=it.ph||[];
-  B.push({k:'group',blocks:[L([{lv:1,t:'4) รูปภาพการจัดกิจกรรม'}]),...(ph.length?[{k:'apimgs',items:ph.slice(0,2)}]:[L([{lv:2,t:'(ยังไม่มีภาพในระบบสรุปผล)'}])])]});
+  B.push({k:'group',blocks:[{k:'p',t:'4) รูปภาพการจัดกิจกรรม'+(ph.length?'':' (ยังไม่มีภาพในระบบสรุปผล)')},...(ph.length?[{k:'apimgs',items:ph.slice(0,2)}]:[])]});
   for(let i=2;i<ph.length;i+=2) B.push({k:'apimgs',items:ph.slice(i,i+2)});
   return B;
 }
