@@ -944,7 +944,7 @@ async function route(){
 /* ================================================================== */
 /* รหัสเข้าส่วนครูและบุคลากร (เก็บเป็นค่าแฮช ไม่เก็บรหัสจริงในโค้ด) — กันผู้เรียนกดเข้าไปทำเล่น */
 const TGATE_HASH='f261990dc988d2f97d2a8826623123cf06e70a24befa98bbaa14e6a04cde1e84';
-const TGATE_KEY='psum-tgate'; const TGATE_DAYS=30;
+const TGATE_KEY='psum-tgate';
 async function sha256hex(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 function tgateOk(){ if(MODE==='admin'&&S.user) return true; try{ const v=JSON.parse(localStorage.getItem(TGATE_KEY)||'null'); return !!v && v.h===TGATE_HASH && Date.now()<v.until; }catch(e){ return false; } }
 // แสดงช่องกรอกรหัส แล้วคืนค่า true เมื่อผ่าน (ถ้ายังไม่ผ่าน จะวาดหน้ากรอกรหัสแทนและคืนค่า false)
@@ -964,7 +964,7 @@ function teacherGate(){
   $('#tgf').onsubmit=async e=>{ e.preventDefault();
     const v=$('#tgin').value.replace(/[\s-]/g,'');
     if(v && await sha256hex('psum-teacher:'+v)===TGATE_HASH){
-      try{ localStorage.setItem(TGATE_KEY,JSON.stringify({h:TGATE_HASH,until:Date.now()+TGATE_DAYS*86400000})); }catch(x){}
+      try{ const eod=new Date(); eod.setHours(23,59,59,999); localStorage.setItem(TGATE_KEY,JSON.stringify({h:TGATE_HASH,until:eod.getTime()})); /* ใช้ได้ถึงสิ้นวัน — กรอกรหัสใหม่ทุกวัน */ }catch(x){}
       route(); }
     else { $('#tgerr').textContent='รหัสไม่ถูกต้อง'; $('#tgin').select(); } };
   return false;
