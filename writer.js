@@ -345,7 +345,7 @@ async function wrSyncProject(P){
   const fields={name:wrFull(P.name),fiscalYear:String(P.fy),targetGroup:wrTG(P),targetQty:String(P.n||''),startDate:P.start||'',endDate:P.end||'',
     location:P.location||'',responsible:P.resp||'',responsiblePos:P.respPos||''};
   const always={proposalId:P.id,ptype:P.ptype||'quality',showLearner:P.ptype==='quality'||P.ptype==='staff'};
-  const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
+  const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',targetQual:P.outcText||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
   // เชื่อมกับโครงการเดิมที่มีข้อมูลจริงอยู่แล้ว → เติมเฉพาะช่องที่ว่าง ไม่ทับวันที่/สถานที่/ชื่อที่บันทึกไว้
   if(pr){ if(P.linkExisting) Object.assign(ifEmpty,fields); else Object.assign(pr,fields); Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]&&v) pr[k]=v; }
   else pr={...fields,...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',

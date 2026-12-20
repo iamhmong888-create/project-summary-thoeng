@@ -1573,7 +1573,11 @@ async function renderEdit(id){
   if(p && !(await canEditProject(p))){ app.innerHTML=noEditHTML(id); return; }
   let hasResp=false;
   if(p){ hasResp=(await S.store.listResponses(id)).length>0; }
-  if(p?.proposalId && !p.ptype){ try{ const pr=await S.store.getProposal(p.proposalId); if(pr?.ptype) p.ptype=pr.ptype; }catch(e){} }
+  // โครงการที่เชื่อมกับเมนูเขียนโครงการ: เติมประเภท และเป้าหมายเชิงคุณภาพ (= เป้าหมายเชิงผลลัพธ์ของโครงการที่เขียน) ถ้ายังว่าง
+  let fromProp=false;
+  if(p?.proposalId && (!p.ptype || !String(p.targetQual||'').trim())){ try{ const pr=await S.store.getProposal(p.proposalId);
+    if(pr?.ptype && !p.ptype) p.ptype=pr.ptype;
+    if(!String(p.targetQual||'').trim() && String(pr?.outcText||'').trim()){ p.targetQual=pr.outcText; fromProp=true; } }catch(e){} }
   const years=yearList(await S.store.getYears(), await S.store.listProjects());
   const pre=S.prefill; S.prefill=null;
   p = p || pre && {...pre, items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
@@ -1601,7 +1605,7 @@ async function renderEdit(id){
         <div><label>กลุ่มเป้าหมาย</label><input type="text" name="targetGroup" value="${v('targetGroup')}" placeholder="เช่น ประชาชนทั่วไปในตำบล…"></div>
         <div><label>จำนวนเป้าหมาย (คน)</label><input type="number" min="0" name="targetQty" value="${v('targetQty')}"></div>
       </div>
-      <label>เป้าหมายเชิงคุณภาพ</label><textarea name="targetQual" rows="2">${v('targetQual')}</textarea>
+      <label>เป้าหมายเชิงคุณภาพ${fromProp?' <span class="hint">(ดึงจากเป้าหมายเชิงผลลัพธ์ของโครงการที่เขียนไว้ — กดบันทึกเพื่อเก็บ)</span>':''}</label><textarea name="targetQual" rows="2">${v('targetQual')}</textarea>
       <label>เกณฑ์ความสำเร็จเชิงคุณภาพ <span class="hint">(ร้อยละของผู้ตอบที่พึงพอใจระดับมากขึ้นไป)</span></label>
       <input type="number" min="0" max="100" name="targetQualPct" value="${v('targetQualPct')}" style="max-width:160px">
     </fieldset>
