@@ -614,7 +614,7 @@ function wrBlockHTML(b){
     case 'formno': return `<div class="wfno"><span>${esc(b.t)}</span></div>`;
     case 'c': return `<div class="wc" style="${b.b?'font-weight:700;':''}${b.sz?`font-size:${b.sz}pt;`:''}">${esc(b.t)}</div>`;
     case 'bar': return `<div class="wbar ${b.c}${b.kn?' kn':''}">${esc(b.t)}${b.v?` <span style="font-weight:700">${esc(b.v)}</span>`:''}${b.note?`<div class="wnote">${esc(b.note)}</div>`:''}</div>`;
-    case 'box': return `<div class="wbox">${b.rows.map(r=>`<div class="wbr">${r.map(([l,v])=>`<span class="wl">${esc(l)}</span><span class="wv">${esc(v||'')}</span>`).join('')}</div>`).join('')}</div>`;
+    case 'box': return `<div class="wbox">${b.rows.map(r=>`<div class="wbr">${r.map(([l,v])=>`<span class="wl">${esc(l)}</span><span class="wv${/mail/i.test(l)?' em':''}">${esc(v||'')}</span>`).join('')}</div>`).join('')}</div>`;
     case 'radio': return `<div class="wradio">${b.items.map(([on,t])=>`<div><span class="wrd${on?' on':''}">${on?'✓':''}</span> ${esc(t)}</div>`).join('')}</div>`;
     case 'sq': return `<div class="wsq kn">■ ${esc(b.t)}</div>`;
     case 'lines': return b.items.map(x=>`<div class="wln" ${lv(x.lv)}>${x.b?'<b>':''}${esc(x.t)}${x.b?'</b>':''}</div>`).join('');
@@ -667,6 +667,9 @@ function wrJustify(el){
 const WR_JUST='.wp_,.wmp,.wln';
 
 /* ---------- จัดหน้า (ผสมแนวตั้ง/แนวนอน) ---------- */
+// ย่อขนาดตัวอักษรช่องอีเมลให้พอดีบรรทัดเดียว (ไม่ล้นกรอบ)
+function wrFitBox(el){ el.querySelectorAll?.('.wbr .wv.em').forEach(v=>{ v.style.whiteSpace='nowrap'; let f=100; const row=v.parentElement;
+  while(f>60 && (row.scrollWidth>row.clientWidth+1 || v.scrollWidth>v.clientWidth+1)){ f-=4; v.style.fontSize=f+'%'; } }); }
 function wrPaginate(sections){
   const host=document.createElement('div'); host.className='pdfhost'; document.body.appendChild(host);
   const pages=[]; let cur=null;
@@ -703,7 +706,7 @@ function wrPaginate(sections){
             tt=start(); moved.forEach(m=>tb.appendChild(m)); tb.appendChild(r); } }
           continue;
         }
-        cur.appendChild(el); if(el.matches(WR_JUST)) wrJustify(el);
+        cur.appendChild(el); if(el.matches(WR_JUST)) wrJustify(el); wrFitBox(el);
         if(over()){ cur.removeChild(el); const carry=[]; let pv=cur.lastElementChild;
           while(pv&&pv.classList.contains('kn')){ carry.unshift(pv); pv=pv.previousElementSibling; }
           if(carry.length===cur.children.length) carry.length=0;

@@ -262,7 +262,8 @@ table.wedt tr.wexc td{background:#fff6e5}
 .wpage .wbox{border:1px solid #000;padding:4px 10px;margin:8px 0 6px}
 .wpage .wbr{display:flex;gap:4px;align-items:flex-end}
 .wpage .wbr .wl{font-weight:700;white-space:nowrap}
-.wpage .wbr .wv{flex:1;border-bottom:1px dotted #000;min-width:40px;padding:0 4px}
+.wpage .wbr .wv{flex:1 1 auto;border-bottom:1px dotted #000;min-width:0;padding:0 4px;white-space:nowrap}
+.wpage .wbr .wv.em{white-space:normal;overflow-wrap:anywhere}
 .wpage .wradio div{display:flex;align-items:center;gap:6px;margin-left:4px}
 .wpage .wrd{display:inline-flex;width:17px;height:17px;border:1.5px solid #000;border-radius:50%;align-items:center;justify-content:center;font-size:13pt;font-weight:700;line-height:1}
 .wpage .wsq{font-weight:700;margin-top:6px}
