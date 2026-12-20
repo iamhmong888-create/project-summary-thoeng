@@ -554,7 +554,7 @@ function wrDoc(P){
 
   // แนวตั้ง: งบประมาณ ข้อ 7-10 ลงนาม
   const budPara=(amt)=>[{k:'p',t:`ใช้เงินรายจ่ายประจำปีงบประมาณ พ.ศ. ${fy} จาก${P.budSrc} ดังนี้`},
-    {k:'p',t:`ประเภทงบประมาณ ${P.budType} จำนวน ${wrMoney(amt)} บาท (${bahtText(amt)}) รายละเอียด ดังนี้`}];
+    {k:'p',t:`ประเภทงบประมาณ ${P.budType} จำนวน ${wrMoney(amt)} บาท ${bahtParen(amt)} รายละเอียด ดังนี้`}];
   const moneyRows=list=>list.map((it,i)=>({t:`${i+1}) ${it.name}${wrItemDetail(it)}`,amt:wrItemAmt(it)}));
   const B=[];
   B.push({k:'h',t:'6. วงเงินงบประมาณ (ประมาณการค่าใช้จ่าย)'}); B.push(...budPara(total));
@@ -617,9 +617,9 @@ function wrBlockHTML(b){
     case 'box': return `<div class="wbox">${b.rows.map(r=>`<div class="wbr">${r.map(([l,v])=>`<span class="wl">${esc(l)}</span><span class="wv${/mail/i.test(l)?' em':''}">${esc(v||'')}</span>`).join('')}</div>`).join('')}</div>`;
     case 'radio': return `<div class="wradio">${b.items.map(([on,t])=>`<div><span class="wrd${on?' on':''}">${on?'✓':''}</span> ${esc(t)}</div>`).join('')}</div>`;
     case 'sq': return `<div class="wsq kn">■ ${esc(b.t)}</div>`;
-    case 'lines': return b.items.map(x=>`<div class="wln" ${lv(x.lv)}>${x.b?'<b>':''}${esc(x.t)}${x.b?'</b>':''}</div>`).join('');
+    case 'lines': return b.items.map(x=>`<div class="wln" ${lv(x.lv)}>${x.b?'<b>':''}${esc(keepTH(x.t))}${x.b?'</b>':''}</div>`).join('');
     case 'h': return `<div class="wh kn" ${lv(b.lv)}>${esc(b.t)}</div>`;
-    case 'p': return `<div class="wp_">${esc(b.t)}</div>`;
+    case 'p': return `<div class="wp_">${esc(keepTH(b.t))}</div>`;
     case 'note': return `<div class="wln" style="margin-top:6px">${esc(b.t)}</div>`;
     case 'gap': return `<div style="height:${(b.n||0.5)*1.5}em"></div>`;
     case 'tbl': return `<table class="wt" style="${b.fs?`font-size:${b.fs}pt;`:''}${b.ext?`width:calc(100% + ${b.ext}cm);`:''}"><colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead>${b.head.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'th')).join('')}</tr>`).join('')}</thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>wrCellHTML(c,'td')).join('')}</tr>`).join('')}</tbody></table>`;
@@ -766,9 +766,9 @@ async function wrDocx(P, filename, opt={}){
             children:b.rows.map(r=>para(r.flatMap(([l,v],i)=>[R((i?'   ':'')+l+' ',{b:1}),R(v||'..................')])))})]})]})); ch.push(para([R('')])); break;
         case 'radio': b.items.forEach(([on,t])=>ch.push(para([R(on?'☑ ':'☐ '),R(t)],{left:200}))); break;
         case 'sq': ch.push(para([R('■ '+b.t,{b:1})],{kn:1,before:60})); break;
-        case 'lines': b.items.forEach(x=>ch.push(para([R(x.t,{b:x.b})],{left:tw(0.75*(x.lv||0)),al:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED}))); break;
+        case 'lines': b.items.forEach(x=>ch.push(para([R(keepTH(x.t),{b:x.b})],{left:tw(0.75*(x.lv||0)),al:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED}))); break;
         case 'h': ch.push(para([R(b.t,{b:1})],{left:tw(0.75*(b.lv||0)),kn:1,before:b.nb?0:80,pb:b.pb})); break;
-        case 'p': ch.push(new D.Paragraph({children:bm([R(b.t)]),pageBreakBefore:pb1()||undefined,alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(1.25)}})); break;
+        case 'p': ch.push(new D.Paragraph({children:bm([R(keepTH(b.t))]),pageBreakBefore:pb1()||undefined,alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(1.25)}})); break;
         case 'mp': ch.push(new D.Paragraph({children:[R(b.t)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:tw(2.5)},spacing:{before:120}})); break;
         case 'note': ch.push(para([R(b.t)],{before:80})); break;
         case 'gap': for(let i=0;i<(b.n||1);i++) ch.push(para([R('')])); break;

@@ -86,7 +86,7 @@ function apProject(P, n, groupName, first, firstOfAll){
     rows:[[{t:'ภารกิจที่ 1',cs:9,b:1}],...actRows,[{t:'งบประมาณรวมทั้งสิ้น',cs:4,b:1,al:'c',bg:1},...[0,1,2,3].map(i=>({t:q===i&&total?wrMoney(total):'',b:1,al:'r',bg:1})),{t:total?wrMoney(total):'',b:1,al:'r',bg:1}]]});
   B.push({k:'note',t:'* ระบุกิจกรรมให้ครบทั้งกระบวนการ ทั้งที่ใช้งบประมาณ และไม่ใช้งบประมาณ'});
   B.push({k:'h',t:'6. วงเงินงบประมาณ (ประมาณการค่าใช้จ่าย)'});
-  B.push({k:'p',t:`ใช้เงินรายจ่ายประจำปีงบประมาณ พ.ศ. ${fy} จาก${P.budSrc} ดังนี้`},{k:'p',t:`ประเภทงบประมาณ ${P.budType} จำนวน ${wrMoney(total)} บาท (${bahtText(total)}) รายละเอียด ดังนี้`});
+  B.push({k:'p',t:`ใช้เงินรายจ่ายประจำปีงบประมาณ พ.ศ. ${fy} จาก${P.budSrc} ดังนี้`},{k:'p',t:`ประเภทงบประมาณ ${P.budType} จำนวน ${wrMoney(total)} บาท ${bahtParen(total)} รายละเอียด ดังนี้`});
   B.push({k:'money',rows:(P.items||[]).map((it,i)=>({t:`${i+1}) ${it.name}${wrItemDetail(it)}`,amt:wrItemAmt(it)})),total:{t:'รวมทั้งสิ้น',amt:total}});
   B.push({k:'lines',items:[{lv:4,t:'หมายเหตุ ขอถัวจ่ายทุกรายการตามที่จ่ายจริง'}]});
   B.push({k:'h',t:'7. เครือข่าย (ถ้ามี)'},L(wrLinesOf(P.network).map((t,i)=>({lv:2,t:`${i+1}) ${t}`}))));

@@ -102,6 +102,14 @@ function dateOnly(p){
 function currentFY(){ const d=new Date(); return d.getFullYear()+543+(d.getMonth()>=9?1:0); }
 function monthYearTH(){ return new Date().toLocaleDateString('th-TH',{month:'long',year:'numeric'}); }
 
+// ติดคำไว้ด้วยกัน (ไม่ให้ตัดบรรทัดกลางคำ เช่น จำนวนเงินตัวหนังสือ) — คั่นทุกตัวอักษรด้วย Word Joiner
+function glueTH(t){ t=String(t??''); try{ return [...new Intl.Segmenter('th',{granularity:'grapheme'}).segment(t)].map(x=>x.segment).join('\u2060'); }catch(e){ return t; } }
+// ให้ตัดบรรทัดได้เฉพาะช่องว่าง (ไม่ตัดกลางกลุ่มคำ เช่น "ราย|ละเอียด" "เก้า|พัน") — กลุ่มคำยาว (>20 ตัว) ยังตัดได้ตามปกติ
+function keepTH(t){ t=String(t??''); if(!/[\u0E00-\u0E7F]/.test(t)) return t;
+  try{ const seg=new Intl.Segmenter('th',{granularity:'grapheme'});
+    return t.split(/(\s+)/).map(w=>{ if(!w||/^\s+$/.test(w)) return w; const g=[...seg.segment(w)].map(x=>x.segment); return g.length<=20?g.join('\u2060'):w; }).join(''); }catch(e){ return t; } }
+// "(…บาทถ้วน)" ที่ไม่ถูกตัดกลางคำ
+const bahtParen=n=>glueTH('('+bahtText(n)+')');
 function bahtText(n){
   n = Math.round(num(n)*100)/100;
   const [ip, sp] = n.toFixed(2).split('.');
@@ -2012,7 +2020,7 @@ function buildReport(p, st, ts, photos, resps, set){
   add('li',{text:`3.2 เชิงคุณภาพ: ${textOr(p.targetQual)}`});
   H2('ระยะเวลาดำเนินการ'); add('p',{text:textOr(dateRange(p))});
   H2('สถานที่ดำเนินการ'); add('p',{text:textOr(p.location)});
-  H2('งบประมาณ'); add('p',{text:`${textOr(p.budgetSource,'งบประมาณ')} จำนวน ${money(p.budgetPlanned)} บาท (${bahtText(p.budgetPlanned)})`});
+  H2('งบประมาณ'); add('p',{text:`${textOr(p.budgetSource,'งบประมาณ')} จำนวน ${money(p.budgetPlanned)} บาท ${bahtParen(p.budgetPlanned)}`});
   H2('ผู้รับผิดชอบโครงการ'); add('p',{text:[p.responsible,p.responsiblePos].filter(Boolean).join(' ตำแหน่ง ')||'-'});
 
   add('h1',{text:'บทที่ 2\nวิธีการดำเนินงาน',pb:true}); sec=0;
@@ -2075,7 +2083,7 @@ function buildReport(p, st, ts, photos, resps, set){
   add('h1',{text:'บทที่ 4\nสรุปผล ปัญหาอุปสรรค และข้อเสนอแนะ',pb:true}); sec=0;
   H2('สรุปผลการดำเนินงาน'); add('p',{text:autoSummary(p,st,ts)});
   H2('การใช้งบประมาณ');
-  add('p',{text:`ได้รับงบประมาณ ${money(p.budgetPlanned)} บาท ใช้จ่ายจริง ${money(p.budgetSpent)} บาท (${bahtText(p.budgetSpent)}) คิดเป็นร้อยละ ${f2(pct(num(p.budgetSpent),num(p.budgetPlanned)))} ของงบประมาณที่ได้รับ${num(p.budgetPlanned)-num(p.budgetSpent)>0?` คงเหลือ ${money(num(p.budgetPlanned)-num(p.budgetSpent))} บาท`:''}`});
+  add('p',{text:`ได้รับงบประมาณ ${money(p.budgetPlanned)} บาท ใช้จ่ายจริง ${money(p.budgetSpent)} บาท ${bahtParen(p.budgetSpent)} คิดเป็นร้อยละ ${f2(pct(num(p.budgetSpent),num(p.budgetPlanned)))} ของงบประมาณที่ได้รับ${num(p.budgetPlanned)-num(p.budgetSpent)>0?` คงเหลือ ${money(num(p.budgetPlanned)-num(p.budgetSpent))} บาท`:''}`});
   H2('ปัญหาและอุปสรรค'); add('ol',{items:lines(p.problems).length?lines(p.problems):['-'],prefix:'3.'});
   // หัวข้อข้อเสนอแนะ + รายการ จะอยู่หน้าเดียวกับส่วนลงนามเสมอ (หน้าลงนามจึงไม่ว่างเปล่า)
   add('h2',{text:`${++sec}. ข้อเสนอแนะ`,keep:true}); add('ol',{items:lines(p.suggestions).length?lines(p.suggestions):['-'],prefix:'4.',keep:true});
@@ -2108,8 +2116,8 @@ function blockHTML(b){
       case 'h2': if(b.pb) o.push('<div class="rp-pb"></div>'); o.push(`<div class="rp-h2">${esc(b.text)}</div>`); break;
       case 'h3': o.push(`<div class="rp-h2" style="padding-left:1.5em">${esc(b.text)}</div>`); break;
       case 'cap': o.push(`<div class="rp-cap">${esc(b.text)}</div>`); break;
-      case 'p': o.push(`<p class="rp-p">${esc(b.text)}</p>`); break;
-      case 'li': o.push(`<p class="rp-li">${esc(b.text)}</p>`); break;
+      case 'p': o.push(`<p class="rp-p">${esc(keepTH(b.text))}</p>`); break;
+      case 'li': o.push(`<p class="rp-li">${esc(keepTH(b.text))}</p>`); break;
       case 'ol': b.items.forEach((t,i)=>o.push(`<p class="rp-li">${b.plain?'':esc(olLabel(b.prefix,i)+' ')}${esc(t)}</p>`)); break;
       case 'table': o.push(`<table>${b.widths?`<colgroup>${b.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup>`:''}<thead><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r,ri)=>`<tr class="${(b.bold||[]).includes(ri)?'b':''}">${r.map((c,ci)=>`<td style="text-align:${({l:'left',c:'center',r:'right'})[b.align?.[ci]||'l']}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`); break;
       case 'imgs': o.push(`<div class="rp-imgs">${b.items.map(ph=>`<figure><img src="${ph.data}" alt="">${ph.caption?`<figcaption>${esc(ph.caption)}</figcaption>`:''}</figure>`).join('')}</div>`); break;
@@ -2232,8 +2240,8 @@ async function reportToDocx(B, filename){
       case 'h2': out.push(P([R(b.text,{bold:true})],{before:160,pb:b.pb,keepNext:!!b.keep})); break;
       case 'h3': out.push(P([R(b.text,{bold:true})],{before:120,left:360})); break;
       case 'cap': out.push(P([R(b.text,{bold:true})],{before:120,after:40})); break;
-      case 'p': out.push(new D.Paragraph({children:[R(b.text)],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:720}})); break;
-      case 'li': out.push(P([R(b.text)],{left:720})); break;
+      case 'p': out.push(new D.Paragraph({children:[R(keepTH(b.text))],alignment:D.AlignmentType.THAI_DISTRIBUTE||D.AlignmentType.JUSTIFIED,indent:{firstLine:720}})); break;
+      case 'li': out.push(P([R(keepTH(b.text))],{left:720})); break;
       case 'ol': b.items.forEach((t,i)=>out.push(P([R(b.plain?t:`${olLabel(b.prefix,i)} ${t}`)],{left:720,keepNext:!!b.keep}))); break;
       case 'table': {
         const cw=b.widths.map(w=>Math.round(CW*w/100));
