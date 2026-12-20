@@ -577,7 +577,7 @@ function wrDoc(P){
   E.push({k:'c',t:'ประมาณการค่าใช้จ่าย',b:true});
   E.push({k:'c',t:full,b:true}); if(P.start) E.push({k:'c',t:`ระหว่างวันที่ ${wrRange(P.start,P.end)}`,b:true}); if(P.location) E.push({k:'c',t:`ณ ${P.location}`,b:true});
   E.push({k:'gap',n:1});
-  E.push({k:'h',t:'วงเงินงบประมาณ (ประมาณการค่าใช้จ่าย)'}); E.push(...budPara(total));
+  E.push({k:'h',t:'วงเงินงบประมาณ (ประมาณการค่าใช้จ่าย)'}); E.push(...budPara(est)); // ให้ยอดในย่อหน้าตรงกับรวมทั้งสิ้นของประมาณการ
   const ei=(P.items||[]).filter(it=>!wrExcluded(it));
   E.push({k:'money',rows:moneyRows(ei),total:{t:`รวมทั้งสิ้น (${bahtText(est)})`,amt:est}});
   E.push({k:'gap',n:1}); E.push({k:'lines',items:[{lv:0,t:'หมายเหตุ : ขอถัวจ่ายทุกรายการตามที่จ่ายจริง',b:1}]});
