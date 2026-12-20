@@ -350,3 +350,7 @@ table.t.sticky thead th{position:sticky;top:var(--mbh,0px);z-index:2;box-shadow:
   body.hasside .menubar a.on::after{display:none}
 }
 @media print{ body.hasside{padding-left:0} }
+/* หน้าเขียนโครงการ: กรอบช่องกรอกข้อมูลสีเหลือง เห็นชัดว่าเป็นช่องข้อมูล */
+#wroot input:not([type=checkbox]):not([type=radio]):not([type=search]),#wroot textarea,#wroot select{border:1.5px solid #e0b100;background:#fffdf3}
+#wroot input:not([type=checkbox]):not([type=radio]):focus,#wroot textarea:focus,#wroot select:focus{border-color:#c99700;box-shadow:0 0 0 3px rgba(242,194,48,.3);outline:none;background:#fff}
+#wroot input:disabled,#wroot textarea:disabled,#wroot select:disabled{border-color:#e6d9a8;background:#faf8ef}
