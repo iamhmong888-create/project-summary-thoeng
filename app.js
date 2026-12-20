@@ -865,7 +865,7 @@ function drawHeader(){
   h.classList.toggle('glow', MODE==='learner');
   let mb=$('#menubar');
   if(!mb){ mb=document.createElement('nav'); mb.id='menubar'; mb.className='menubar'; h.after(mb); }
-  mb.innerHTML=''; mb.style.display='none';
+  mb.innerHTML=''; mb.style.display='none'; document.body.classList.toggle('hasside', MODE!=='learner' && !!S.user);
   if(MODE==='learner'){
     h.innerHTML=`${!S.firebase?'<span class="badge" style="position:absolute;right:8px;bottom:6px;z-index:3;background:#b23a3a;font-size:11px">โหมดทดลอง</span>':''}<img class="logo" src="logo.png" alt=""><div class="brand brand-lg"><span class="shine"><span class="shine-text">${esc(org)}</span></span><small>แบบทดสอบและแบบประเมินสำหรับผู้เรียน</small></div>`;
     return;
@@ -876,6 +876,7 @@ function drawHeader(){
   if(S.user){
     mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}${typeof renderAnnual==='function'?'<a href="#arep" data-v="arep">📗 สรุปผลการดำเนินงานประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
     mb.style.display=''; markMenu();
+    mb.insertAdjacentHTML('afterbegin','<div class="mbhead">เมนู</div>');
   }
   if($('#logoutBtn')) $('#logoutBtn').onclick=async()=>{ await S.store.logout(); S.user=null; drawHeader(); location.hash='login'; route(); };
 }
@@ -891,7 +892,7 @@ async function route(){
   const i=h.indexOf('-'); const view=i<0?h:h.slice(0,i); const id=i<0?'':h.slice(i+1);
   if(S.unsub){ try{ S.unsub(); }catch(e){} S.unsub=null; } S.watchPid=null; window.onbeforeunload=null;
   document.getElementById('app')?.classList.toggle('wide', view==='summary');
-  { const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); }
+  setMbh();
   window.scrollTo(0,0);
   const want = PAGE_MODE==='admin' || ADMIN_VIEWS.includes(view) ? 'admin' : (['pre','post','sat'].includes(view) && MODE==='admin' ? 'admin' : 'learner');
   if(want!==MODE){ MODE=want; if(MODE==='admin' && !S.user){ S.user=await S.store.currentUser(); if(S.user) S.settings=await S.store.getSettings(); } drawHeader(); }
@@ -1336,7 +1337,7 @@ async function renderSummary(){
         <tr class="tot"><td></td><td>รวม ${tot.n} โครงการ</td><td></td><td></td><td></td><td class="num">${tot.people}${tot.target?` / ${tot.target}`:''}</td><td class="num">${money(tot.bp)}</td><td class="num">${money(tot.bs)}</td><td class="num">${satAvg!=null?f2(satAvg):'-'}</td><td></td></tr>
       </tbody></table></div>`:`<div class="empty">ยังไม่มีโครงการในปีงบประมาณนี้</div>`}</div>`;
     $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ fy=b.dataset.y; S.sfy=fy; show(); });
-    { const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); }
+    setMbh();
     $$('#tyTabs [data-t], tr.link[data-t]').forEach(b=>b.onclick=()=>{ ty=b.dataset.t; S.stype=ty; draw(); });
     if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); fy=y; S.sfy=y; show(); } };
     $$('tr.link[data-id]').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
@@ -2293,4 +2294,6 @@ async function renderReport(id){
 
 boot();
 
-window.addEventListener('resize',()=>{ const mb=document.querySelector('.menubar'); document.documentElement.style.setProperty('--mbh',(mb?mb.offsetHeight:0)+'px'); });
+// ความสูงแถบเมนูด้านบน (ใช้ตรึงหัวตาราง) — จอกว้างเมนูอยู่ด้านซ้าย จึงเป็น 0
+function setMbh(){ const mb=document.querySelector('.menubar'); const side=mb && getComputedStyle(mb).position==='fixed'; document.documentElement.style.setProperty('--mbh',(mb&&!side?mb.offsetHeight:0)+'px'); }
+window.addEventListener('resize',setMbh);
