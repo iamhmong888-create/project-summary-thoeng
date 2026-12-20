@@ -322,11 +322,12 @@ const wrNm=t=>String(t||'').replace(/^(นางสาว|นาง|นาย|�
 function wrIsMine(P){ const u=S.user||{}; if(!P) return true; if(P.owner) return P.owner===u.email;
   const me=wrNm((u.name||'')+(u.surname||'')); return !!me && wrNm(P.resp).includes(me); }
 function wrCanEdit(P){ return !P || isAdmin() || wrIsMine(P); }
-const wrItemAmt=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2); return (f1&&pr) ? f1*pr*(f2||1) : (pr&&!f1&&f2 ? pr*f2 : num(it.amt)); };
+// ช่องจำนวน/ครั้ง ว่าง = 1 (เช่น ค่าวัสดุ ค่าจัดซื้อ/จัดจ้าง ที่ใส่เฉพาะอัตรา) — ถ้าไม่ใส่อัตรา ใช้ยอดเหมาจ่าย
+const wrItemAmt=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2), lump=num(it.amt); return (pr && (f1||f2||!lump)) ? (f1||1)*pr*(f2||1) : lump; };
 const wrItemDetail=it=>{ const f1=num(it.f1), pr=num(it.price), f2=num(it.f2); const p=[];
   if(f1) p.push(`${wrMoney(f1)} ${it.u1||''}`.trim()); if(pr&&(f1||f2)) p.push(`${wrMoney(pr)} บาท`); if(f2) p.push(`${wrMoney(f2)} ${it.u2||''}`.trim());
   return p.length>1?` (${p.join(' × ')})`:''; };
-const wrExcluded=it=>/ป้าย|วัสดุ/.test(it.name||'');
+const wrExcluded=it=>/ป้าย|วัสดุ|จัดซื้อ|จัดจ้าง/.test(it.name||''); // ไม่นำมาคิดในประมาณการค่าใช้จ่าย
 const wrTotal=(P,est)=>(P.items||[]).filter(it=>!est||!wrExcluded(it)).reduce((a,it)=>a+wrItemAmt(it),0);
 /* ประเภทโครงการ — งบพัฒนาคุณภาพผู้เรียนจะสร้างโครงการในระบบสรุปผลให้อัตโนมัติ (ขึ้นหน้าผู้เรียน) */
 /* ลำดับตามที่ใช้งาน — เฉพาะ 'quality' (คุณวุฒิตามระดับ) ที่แสดงที่หน้าผู้เรียน; 'subsidy' เป็นประเภทเดิมที่เลิกใช้ */
@@ -571,7 +572,7 @@ function wrDoc(P){
   G.push({k:'gap',n:1}); G.push(sg(P.apprName,P.apprPos,'ผู้อนุมัติโครงการ'));
   B.push({k:'group',blocks:G});
 
-  // ประมาณการค่าใช้จ่าย (ไม่รวมค่าป้ายและค่าวัสดุ)
+  // ประมาณการค่าใช้จ่าย (ไม่รวมค่าป้าย ค่าวัสดุ ค่าจัดซื้อ/จัดจ้าง)
   const E=[];
   E.push({k:'c',t:'ประมาณการค่าใช้จ่าย',b:true});
   E.push({k:'c',t:full,b:true}); if(P.start) E.push({k:'c',t:`ระหว่างวันที่ ${wrRange(P.start,P.end)}`,b:true}); if(P.location) E.push({k:'c',t:`ณ ${P.location}`,b:true});
@@ -913,7 +914,7 @@ async function renderWriterEdit(id){
       <label>แหล่งงบประมาณ <span class="hint">(ต่อจาก “ใช้เงินรายจ่ายประจำปีงบประมาณ พ.ศ. … จาก”)</span></label>${TA('budSrc',3)}
       <label>ประเภทงบประมาณ</label>${I('budType')}
       <label>รายละเอียดค่าใช้จ่าย</label><div id="wItems"></div>
-      <div class="note small" style="margin-top:6px">💡 หน้า “ประมาณการค่าใช้จ่าย” จะไม่นำ <b>ค่าป้าย</b> และ <b>ค่าวัสดุ</b> มาคิดคำนวณ (ระบบตัดออกให้อัตโนมัติจากชื่อรายการ)</div>
+      <div class="note small" style="margin-top:6px">💡 หน้า “ประมาณการค่าใช้จ่าย” จะไม่นำ <b>ค่าป้าย</b> <b>ค่าวัสดุ</b> และ <b>ค่าจัดซื้อ/จัดจ้าง</b> มาคิดคำนวณ (ระบบตัดออกให้อัตโนมัติจากชื่อรายการ)</div>
     </fieldset>
     <fieldset><legend>7–10 เครือข่าย การติดตาม และความเสี่ยง</legend>
       <div class="grid g2"><div><label>7. เครือข่าย <span class="hint">(บรรทัดละ 1 ราย)</span></label>${TA('network',4)}</div>
@@ -978,7 +979,7 @@ async function renderWriterEdit(id){
         <td><input type="number" min="0" step="0.01" style="width:100px" data-a="items" data-i="${i}" data-f="amt" value="${esc(it.amt??'')}" placeholder="ถ้าไม่คิดเป็นหน่วย"></td>
         <td class="num" data-sum="${i}"><b>${wrMoney(wrItemAmt(it))}</b></td><td><button type="button" class="btn ghost sm danger" data-rm="items" data-i="${i}">✕</button></td></tr>`).join('')}
       <tr><td colspan="7" style="text-align:right"><b>รวมทั้งสิ้น</b></td><td class="num" id="wTot"><b>${wrMoney(tot)}</b></td><td></td></tr>
-      <tr><td colspan="7" style="text-align:right" class="muted">ประมาณการค่าใช้จ่าย (ไม่รวมค่าป้าย/ค่าวัสดุ)</td><td class="num muted" id="wEst">${wrMoney(est)}</td><td></td></tr>
+      <tr><td colspan="7" style="text-align:right" class="muted">ประมาณการค่าใช้จ่าย (ไม่รวมค่าป้าย/ค่าวัสดุ/ค่าจัดซื้อ-จัดจ้าง)</td><td class="num muted" id="wEst">${wrMoney(est)}</td><td></td></tr>
       </tbody></table></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="small muted">เพิ่มรายการ:</span>${PRESET.map((p,i)=>`<button type="button" class="btn ghost sm" data-preset="${i}">+ ${esc(p[0])}</button>`).join('')}<button type="button" class="btn ghost sm" data-add="items">+ อื่น ๆ</button></div>
       <div class="muted small" style="margin-top:4px">${esc(bahtText(tot))}</div>`; };
