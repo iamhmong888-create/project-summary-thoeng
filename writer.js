@@ -840,15 +840,21 @@ async function renderWriter(id){
   if(id) return renderWriterEdit(id==='new'?null:id);
   const all=(await S.store.listProposals()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tOf=p=>{ const t=p.ptype==='subsidy'||!p.ptype?'quality':p.ptype; return PT_ORDER.includes(t)?t:'quality'; };
-  const ty=S.wtype||''; const list=all.filter(p=>!ty||tOf(p)===ty).sort((a,b)=>ty?0:PT_ORDER.indexOf(tOf(a))-PT_ORDER.indexOf(tOf(b)));
+  // ปีงบประมาณ: ใช้ปีเดียวกับหน้าโครงการ (S.fy) เพื่อให้ตัวเลขเทียบกันได้
+  const years=[...new Set([...all.map(p=>String(p.fy||'')).filter(Boolean),String(currentFY())])].sort((a,b)=>b-a);
+  if(S.fy==null) S.fy=years.includes(String(currentFY()))?String(currentFY()):'';
+  const fy=S.fy; const inFy=all.filter(p=>!fy||String(p.fy)===fy);
+  const ty=S.wtype||''; const list=inFy.filter(p=>!ty||tOf(p)===ty).sort((a,b)=>ty?0:PT_ORDER.indexOf(tOf(a))-PT_ORDER.indexOf(tOf(b)));
   app.innerHTML=`<div class="row" style="margin-bottom:12px"><h1 style="margin:0">📝 เขียนโครงการ</h1><span class="spacer"></span><a class="btn" href="#write-new">+ เขียนโครงการใหม่</a></div>
     <p class="muted" style="margin-top:0">พิมพ์ชื่อโครงการ แล้วให้ระบบวิเคราะห์และเขียนเนื้อหาตามแบบ กผ-04 (จ) ให้ แก้ไขได้ทุกช่อง ดาวน์โหลดเป็น PDF หรือ Word และสั่งพิมพ์ได้ทันที</p>
-    ${all.length?`<div style="margin-bottom:14px" id="wpt">${ptTabsHTML(all.map(tOf),ty)}</div>`:''}
+    ${all.length?`<div style="margin-bottom:10px" id="wfy">${yearPills(years,fy).replace(/<button[^>]*id="addY"[^>]*>[^<]*<\/button>/,'')}</div>
+      <div style="margin-bottom:14px" id="wpt">${ptTabsHTML(inFy.map(tOf),ty)}</div>`:''}
     ${list.length?`<div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>ชื่อโครงการ</th><th>ประเภท</th><th>ปีงบประมาณ</th><th>ผู้รับผิดชอบ</th><th>แก้ไขล่าสุด</th><th></th></tr></thead><tbody>
-      ${list.map((p,i)=>`${!ty&&(i===0||tOf(list[i-1])!==tOf(p))?`<tr class="ptsec"><td colspan="6">${esc(ptName(tOf(p)))} <span class="muted small">(${list.filter(r=>tOf(r)===tOf(p)).length} โครงการ)</span></td></tr>`:''}<tr><td><a class="nolink" href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:''}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}${wrIsMine(p)?' <span class="pill">ของฉัน</span>':''}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
+      ${list.map((p,i)=>`${!ty&&(i===0||tOf(list[i-1])!==tOf(p))?`<tr class="ptsec"><td colspan="6">${esc(ptName(tOf(p)))} <span class="muted small">(${list.filter(r=>tOf(r)===tOf(p)).length} โครงการ)</span></td></tr>`:''}<tr><td><a class="nolink" href="#write-${esc(p.id)}"><b>${esc(wrFull(p.name))}</b></a></td><td class="small">${esc(wrPtName(p.ptype).replace('โครงการ ',''))}${p.projectId?` <a class="pill" href="#p-${esc(p.projectId)}" title="เปิดหน้าโครงการในระบบสรุปผล">${p.ptype==='quality'?'หน้าผู้เรียน ✓':'สรุปผล ✓'}</a>`:' <span class="pill gray" title="ยังไม่มีในเมนูโครงการ (ระบบสรุปผล) — กดบันทึกโครงการนี้อีกครั้ง หรือเลือกเชื่อมกับโครงการที่มีอยู่">ยังไม่อยู่ในระบบสรุปผล</span>'}</td><td class="c">${esc(p.fy||'')}</td><td>${esc(p.resp||'')}${wrIsMine(p)?' <span class="pill">ของฉัน</span>':''}</td><td class="small muted">${p.updatedAt?new Date(p.updatedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):''}</td>
         <td style="white-space:nowrap">${wrCanEdit(p)?`<a class="btn ghost sm" href="#write-${esc(p.id)}">✏️ แก้ไข</a>`:`<a class="btn ghost sm" href="#write-${esc(p.id)}" title="แก้ไขได้เฉพาะผู้เขียน">🔒 ดู</a>`} <a class="btn ghost sm" href="#wpdf-${esc(p.id)}">📄 PDF</a> ${(isAdmin()||(p.owner&&p.owner===S.user.email))?`<button class="btn ghost sm danger" data-del="${esc(p.id)}">ลบ</button>`:''}</td></tr>`).join('')}
       </tbody></table></div>`:`<div class="card empty">${all.length?'ยังไม่มีโครงการประเภทนี้':'ยังไม่มีโครงการที่เขียนไว้ — กด “+ เขียนโครงการใหม่” เพื่อเริ่ม'}</div>`}`;
   $$('#wpt [data-t]').forEach(b=>b.onclick=()=>{ S.wtype=b.dataset.t; renderWriter(); });
+  $$('#wfy [data-y]').forEach(b=>b.onclick=()=>{ S.fy=b.dataset.y; renderWriter(); });
   $$('[data-del]').forEach(b=>b.onclick=async()=>{ if(!await ask('ลบโครงการที่เขียนไว้นี้?','ลบ')) return; await S.store.deleteProposal(b.dataset.del); toast('ลบแล้ว'); renderWriter(); });
 }
 
