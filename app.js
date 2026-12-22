@@ -1284,10 +1284,13 @@ async function renderStaff(){
 /* ------------------------------------------------------------------ */
 /* สรุปรายปีงบประมาณ (แอดมิน)                                          */
 /* ------------------------------------------------------------------ */
-const PT_ORDER=['life','self','quality','staff'];
-const PT_NAMES={life:'โครงการ การเรียนรู้ตลอดชีวิต',self:'โครงการ การเรียนรู้เพื่อพัฒนาตนเอง',quality:'โครงการ การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'โครงการ พัฒนาบุคลากร'};
+const PT_ORDER=['life','self','quality','staff','qa'];
+const PT_NAMES={life:'โครงการ การเรียนรู้ตลอดชีวิต',self:'โครงการ การเรียนรู้เพื่อพัฒนาตนเอง',quality:'โครงการ การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'โครงการ พัฒนาบุคลากร',qa:'โครงการ ประกันคุณภาพการเรียนรู้'};
 const ptName=k=>PT_NAMES[k]||PT_NAMES.quality;
-const ptShort=k=>({life:'การเรียนรู้ตลอดชีวิต',self:'การเรียนรู้เพื่อพัฒนาตนเอง',quality:'การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'พัฒนาบุคลากร'})[k]||'การเรียนรู้เพื่อคุณวุฒิตามระดับ';
+// ปุ่มเลือกดูรวม / แยกตามประเภทโครงการ (types = ประเภทของแต่ละรายการ, cur = ประเภทที่เลือก)
+function ptTabsHTML(types,cur){ const n=k=>types.filter(t=>t===k).length;
+  return `<div class="pttabs"><button type="button" class="${cur?'':'on'}" data-t="">รวมทุกโครงการ <b>${types.length}</b></button>${PT_ORDER.map(k=>`<button type="button" class="${cur===k?'on':''}" data-t="${k}">${esc(ptShort(k))} <b>${n(k)}</b></button>`).join('')}</div>`; }
+const ptShort=k=>({life:'การเรียนรู้ตลอดชีวิต',self:'การเรียนรู้เพื่อพัฒนาตนเอง',quality:'การเรียนรู้เพื่อคุณวุฒิตามระดับ',staff:'พัฒนาบุคลากร',qa:'ประกันคุณภาพการเรียนรู้'})[k]||'การเรียนรู้เพื่อคุณวุฒิตามระดับ';
 // ประเภทโครงการ: ใช้ค่าที่ตั้งไว้ → ค่าจากโครงการที่เขียนไว้ → โครงการเดิม (ไม่มีประเภท) ถือเป็นคุณวุฒิตามระดับ
 function projPtype(p, propT){ const t=p.ptype||(p.proposalId&&propT?.get(p.proposalId))||'quality'; return PT_ORDER.includes(t)?t:'quality'; }
 async function renderSummary(){
@@ -1517,13 +1520,15 @@ function renderPassword(){
 /* ------------------------------------------------------------------ */
 async function renderHome(){
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
-  const ps=await S.store.listProjects();
-  const years=yearList(await S.store.getYears(), ps);
+  const [ps,yrs,props]=await Promise.all([S.store.listProjects(),S.store.getYears(),S.store.listProposals?S.store.listProposals().catch(()=>[]):[]]);
+  const propT=new Map(props.map(x=>[x.id,x.ptype])); ps.forEach(p=>{ p._pt=projPtype(p,propT); });
+  const years=yearList(yrs, ps);
   if(S.fy==null) S.fy = years.includes(String(currentFY())) ? String(currentFY()) : '';
   app.innerHTML=`
     ${!S.firebase?`<div class="note"><b>โหมดทดลอง:</b> ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น และมีโครงการตัวอย่างให้ลองใช้${inFrame?' · หน้าตัวอย่างนี้ดาวน์โหลดรายงาน Word ได้ แต่ปุ่มพิมพ์จะใช้ได้เมื่อติดตั้งบน GitHub Pages':''}</div>`:''}
     <div class="row" style="margin-bottom:12px"><h1>โครงการ</h1><span class="spacer"></span><a class="btn ghost" href="${PAGE_MODE==='learner'?'#':'index.html'}">หน้าผู้เรียน ↗</a><a class="btn" href="#new">+ สร้างโครงการ</a></div>
-    <div style="margin-bottom:12px" id="fyBox"></div>
+    <div style="margin-bottom:10px" id="fyBox"></div>
+    <div id="ptBox" style="margin-bottom:14px"></div>
     <div class="grid g4" id="sum" style="margin-bottom:16px"></div>
     <div class="card">
       <div class="row" style="margin-bottom:10px">
@@ -1537,7 +1542,10 @@ async function renderHome(){
     $('#fyBox').innerHTML=yearPills(years, fy);
     $$('#fyTabs [data-y]').forEach(b=>b.onclick=()=>{ S.fy=b.dataset.y; draw(); });
     if($('#addY')) $('#addY').onclick=async()=>{ const y=await addYear(years); if(y){ years.push(y); years.sort((a,b)=>b-a); S.fy=y; draw(); } };
-    const rows=ps.filter(p=>(!fy||p.fiscalYear===fy) && (!mine||!p.owner||p.owner===S.user.email) && (!q||[p.name,p.location,p.responsible,p.ownerName].join(' ').toLowerCase().includes(q)));
+    const base=ps.filter(p=>(!fy||p.fiscalYear===fy) && (!mine||!p.owner||p.owner===S.user.email) && (!q||[p.name,p.location,p.responsible,p.ownerName].join(' ').toLowerCase().includes(q)));
+    const ty=S.htype||''; $('#ptBox').innerHTML=ptTabsHTML(base.map(p=>p._pt),ty);
+    $$('#ptBox [data-t]').forEach(b=>b.onclick=()=>{ S.htype=b.dataset.t; draw(); });
+    const rows=base.filter(p=>!ty||p._pt===ty).sort((a,b)=>(PT_ORDER.indexOf(a._pt)-PT_ORDER.indexOf(b._pt))||String(b.startDate||'').localeCompare(String(a.startDate||'')));
     const bp=rows.reduce((a,p)=>a+num(p.budgetPlanned),0), bs=rows.reduce((a,p)=>a+num(p.budgetSpent),0);
     const openCount=rows.filter(p=>p.surveyOpen!==false||p.test?.preOpen||p.test?.postOpen).length;
     $('#sum').innerHTML=`
@@ -1546,7 +1554,7 @@ async function renderHome(){
       <div class="stat"><div class="k">ใช้จ่ายจริง</div><div class="v">${money(bs)}</div><div class="s">ร้อยละ ${f2(pct(bs,bp))} ของงบที่ได้รับ</div></div>
       <div class="stat"><div class="k">เปิดให้ผู้เรียนทำแบบทดสอบ/ประเมิน</div><div class="v">${openCount}</div><div class="s">โครงการ</div></div>`;
     $('#list').innerHTML = rows.length ? `<table class="t"><thead><tr><th>โครงการ</th><th>ปีงบ</th><th>วันที่</th><th>ผู้รับผิดชอบ</th><th class="num">งบประมาณ (บาท)</th><th class="c">เปิดรับ</th></tr></thead><tbody>
-      ${rows.map(p=>`<tr class="link ${isExpired({closeAt:closeAtOf(p)})?'expired':''}" data-id="${esc(p.id)}"><td><b>${esc(p.name)}</b><div class="muted small">${esc(p.location||'')}</div></td>
+      ${rows.map((p,i)=>`${!ty&&(i===0||rows[i-1]._pt!==p._pt)?`<tr class="ptsec"><td colspan="6">${esc(ptName(p._pt))} <span class="muted small">(${rows.filter(r=>r._pt===p._pt).length} โครงการ)</span></td></tr>`:''}<tr class="link ${isExpired({closeAt:closeAtOf(p)})?'expired':''}" data-id="${esc(p.id)}"><td><b>${esc(p.name)}</b><div class="muted small">${esc(p.location||'')}</div></td>
         <td class="small">${esc(p.fiscalYear||'')}</td><td class="small">${esc(thDate(p.startDate))}</td><td class="small">${esc(p.responsible||p.ownerName||'')}</td>
         <td class="num">${money(p.budgetPlanned)}</td><td class="c small">${isExpired({closeAt:closeAtOf(p)})?(p.closeOverride!=null?'<span class="pill gray">ปิดรับแล้ว</span>':'<span class="pill gray">ปิดรับอัตโนมัติ</span>'):[p.test?.preOpen&&'ก่อน',p.test?.postOpen&&'หลัง',p.surveyOpen!==false&&'ประเมิน'].filter(Boolean).map(x=>`<span class="pill">${x}</span>`).join(' ')||'<span class="pill off">ปิด</span>'}</td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">ยังไม่มีโครงการ${q||fy||mine?'ที่ตรงกับเงื่อนไข':''}<br><br><a class="btn" href="#new">+ สร้างโครงการ</a></div>`;

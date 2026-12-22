@@ -30,7 +30,7 @@ async function arCollect(fy, onProgress=()=>{}){
     onProgress(++done, items.filter(x=>x.pr).length); } };
   await Promise.all(Array.from({length:Math.min(6,q.length)},worker));
   const key=it=>(it.P?.start||it.pr?.startDate||'9');
-  const g={life:[],self:[],quality:[],staff:[]};
+  const g=Object.fromEntries(AP_TYPES.map(([id])=>[id,[]]));
   items.sort((a,b)=>key(a).localeCompare(key(b))).forEach(it=>g[AP_TYPES.some(t=>t[0]===it.type)?it.type:'quality'].push(it));
   return g;
 }
@@ -42,7 +42,7 @@ async function arPrepPhotos(groups, maxN){
 
 /* ผลการดำเนินงานของ 1 โครงการ ตามแบบรายงาน */
 function arProject(it, n, groupName, first, fy){
-  const P=it.P, pr=it.pr||{}, st=it.st, ts=it.ts;
+  const P=it.P, pr=it.pr||{}, st=it.st, ts=it.ts; if(P) wrRefocus(P);
   const name=P?wrFull(P.name):wrFull(pr.name);
   const L=(lines,lv=1)=>({k:'lines',items:lines.length?lines:[{lv,t:'-'}]});
   const B=[];

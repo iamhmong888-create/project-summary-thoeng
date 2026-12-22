@@ -4,7 +4,7 @@
 /*  บทที่ 3 = ดึงจากโครงการที่เขียนในเมนู "เขียนโครงการ" ของปีงบประมาณนั้น */
 /*  เรียงตามประเภท: ตลอดชีวิต → พัฒนาตนเอง → คุณวุฒิตามระดับ → พัฒนาบุคลากร */
 /* ================================================================== */
-const AP_TYPES=[['life','การเรียนรู้ตลอดชีวิต'],['self','การเรียนรู้เพื่อการพัฒนาตนเอง'],['quality','การเรียนรู้เพื่อคุณวุฒิตามระดับ'],['staff','การพัฒนาบุคลากร']];
+const AP_TYPES=[['life','การเรียนรู้ตลอดชีวิต'],['self','การเรียนรู้เพื่อการพัฒนาตนเอง'],['quality','การเรียนรู้เพื่อคุณวุฒิตามระดับ'],['staff','การพัฒนาบุคลากร'],['qa','การประกันคุณภาพการเรียนรู้']];
 const AP_LET='กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผพฟภมยรลวศษสหฬอฮ';
 const apType=p=>p.ptype==='subsidy'?'quality':(AP_TYPES.some(t=>t[0]===p.ptype)?p.ptype:'quality');
 const apM=()=>({t:2.5*CM,r:2*CM,b:2*CM,l:3*CM});  // CM มาจาก app.js (โหลดทีหลัง) จึงคำนวณตอนเรียกใช้
@@ -48,7 +48,7 @@ function apList(fy, groups){
     {k:'tbl',ext:1.2,widths:[9,42,22,14,13],head:[[{t:'ลำดับที่'},{t:'ชื่อโครงการ/กิจกรรม'},{t:'เป้าหมาย'},{t:'งบประมาณ'},{t:'หมายเหตุ'}]],rows}];
 }
 /* รายละเอียดโครงการ 1 โครงการ (ตามแบบในแผน) */
-function apProject(P, n, groupName, first, firstOfAll){
+function apProject(P, n, groupName, first, firstOfAll){ if(typeof wrRefocus==='function') wrRefocus(P);
   P={...wrBlank(),...P};
   const fy=P.fy, tg=wrTG(P), total=wrTotal(P), q=wrQuarter(P.start);
   const dash=t=>wrLinesOf(t).length?wrLinesOf(t).map(t=>({lv:1,t})):[{lv:1,t:'-'}];
@@ -97,7 +97,7 @@ function apProject(P, n, groupName, first, firstOfAll){
   return B;
 }
 function apGroups(all, fy){
-  const g={life:[],self:[],quality:[],staff:[]};
+  const g=Object.fromEntries(AP_TYPES.map(([id])=>[id,[]]));
   all.filter(p=>String(p.fy)===String(fy)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9')||(a.createdAt||0)-(b.createdAt||0)).forEach(p=>g[apType(p)].push(p));
   return g;
 }

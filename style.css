@@ -354,3 +354,11 @@ table.t.sticky thead th{position:sticky;top:var(--mbh,0px);z-index:2;box-shadow:
 #wroot input:not([type=checkbox]):not([type=radio]):not([type=search]),#wroot textarea,#wroot select{border:1.5px solid #e0b100;background:#fffdf3}
 #wroot input:not([type=checkbox]):not([type=radio]):focus,#wroot textarea:focus,#wroot select:focus{border-color:#c99700;box-shadow:0 0 0 3px rgba(242,194,48,.3);outline:none;background:#fff}
 #wroot input:disabled,#wroot textarea:disabled,#wroot select:disabled{border-color:#e6d9a8;background:#faf8ef}
+/* ปุ่มเลือกดูรวม / แยกประเภทโครงการ */
+.pttabs{display:flex;flex-wrap:wrap;gap:8px}
+.pttabs button{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:15px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.pttabs button b{background:#eef3f0;color:var(--acc);border-radius:999px;padding:0 8px;font-size:13px;min-width:22px;text-align:center}
+.pttabs button:hover{border-color:var(--acc)}
+.pttabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pttabs button.on b{background:#f2c230;color:#3a2e00}
+table.t tr.ptsec td{background:#fff7d6;color:#5a4500;font-weight:700;border-top:2px solid #f2c230;padding-top:8px;padding-bottom:8px}
