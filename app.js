@@ -304,7 +304,7 @@ function publicDoc(p, settings){
     preOpen:!!t.preOpen&&qs.length>0, postOpen:!!t.postOpen&&qs.length>0, passPct:num(t.passPct)||60,
     shuffle:t.shuffle||'none', shuffleOpt:!!t.shuffleOpt };
   return { title:p.name||'', org:settings?.org||'', dateText:dateRange(p), location:p.location||'',
-    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, listed:p.showLearner!==false||p.ptype==='staff', aud:p.ptype==='staff'?'staff':'learner', sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
+    responsible:p.responsible||'', active:sat.open||test.preOpen||test.postOpen, listed:(p.ptype&&p.ptype!=='subsidy')?['quality','staff'].includes(p.ptype):p.showLearner!==false, /* แสดงหน้าผู้เรียนตามประเภท: คุณวุฒิตามระดับ (แท็บผู้เรียน) และพัฒนาบุคลากร (แท็บครู) เท่านั้น */ aud:p.ptype==='staff'?'staff':'learner', sat, test, closeAt:closeAtOf(p), createdAt:createdOf(p)||Date.now(), updatedAt:Date.now() };
 }
 
 /* ------------------------------------------------------------------ */
@@ -882,7 +882,7 @@ function drawHeader(){
     <nav>${S.user?`<span class="who">👤 ${esc(S.user.name)}${isAdmin()?' (ผู้ดูแล)':''}</span><a href="#password">🔑 เปลี่ยนรหัสผ่าน</a><button id="logoutBtn">ออกจากระบบ</button>`:''}
       ${!S.firebase?'<span class="badge">โหมดทดลอง</span>':''}</nav>`;
   if(S.user){
-    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a><a href="#new" data-v="new">+ โครงการใหม่</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}${typeof renderAnnual==='function'?'<a href="#arep" data-v="arep">📗 สรุปผลการดำเนินงานประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
+    mb.innerHTML=`<div class="mbin"><a href="#home" data-v="home">โครงการ</a>${typeof renderWriter==='function'?'<a href="#write" data-v="write">📝 เขียนโครงการ</a>':''}${typeof renderPlan==='function'?'<a href="#aplan" data-v="aplan">📘 แผนปฏิบัติการประจำปี</a>':''}${typeof renderAnnual==='function'?'<a href="#arep" data-v="arep">📗 สรุปผลการดำเนินงานประจำปี</a>':''}<a href="#summary" data-v="summary">สรุปรายปี</a><a href="#find" data-v="find">🔍 ค้นหาผู้เรียน</a>${isAdmin()?'<a href="#staff" data-v="staff">บุคลากร</a><a href="#rooms" data-v="rooms">ห้องเรียน</a><a href="#org" data-v="org">ตั้งค่าหน่วยงาน</a>':''}</div>`;
     mb.style.display=''; markMenu();
     mb.insertAdjacentHTML('afterbegin','<div class="mbhead">เมนู</div>');
   }
@@ -1522,11 +1522,15 @@ async function renderHome(){
   app.innerHTML='<div class="empty">กำลังโหลด…</div>';
   const [ps,yrs,props]=await Promise.all([S.store.listProjects(),S.store.getYears(),S.store.listProposals?S.store.listProposals().catch(()=>[]):[]]);
   const propT=new Map(props.map(x=>[x.id,x.ptype])); ps.forEach(p=>{ p._pt=projPtype(p,propT); });
+  // ซ่อม: โครงการที่ยังไม่ได้บันทึกประเภท (สร้างก่อนมีระบบประเภท) → บันทึกประเภทจากโครงการที่เขียน และปรับการแสดงหน้าผู้เรียนให้ตรงประเภท
+  if(isAdmin()){ const want=t=>t==='quality'||t==='staff'; const fix=ps.filter(p=>(p.proposalId && !p.ptype && p._pt!=='quality') || (p.ptype && p.ptype!=='subsidy' && (p.showLearner!==false)!==want(p.ptype)));
+    if(fix.length){ (async()=>{ let n=0; for(const p of fix){ try{ const {_pt,...d}=p; d.ptype=_pt; d.showLearner=want(_pt); await S.store.saveProject(d); n++; }catch(e){ console.warn(e); } }
+      if(n) toast(`ปรับการแสดงผลหน้าผู้เรียนตามประเภทโครงการแล้ว ${n} โครงการ`); })(); } }
   const years=yearList(yrs, ps);
   if(S.fy==null) S.fy = years.includes(String(currentFY())) ? String(currentFY()) : '';
   app.innerHTML=`
     ${!S.firebase?`<div class="note"><b>โหมดทดลอง:</b> ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น และมีโครงการตัวอย่างให้ลองใช้${inFrame?' · หน้าตัวอย่างนี้ดาวน์โหลดรายงาน Word ได้ แต่ปุ่มพิมพ์จะใช้ได้เมื่อติดตั้งบน GitHub Pages':''}</div>`:''}
-    <div class="row" style="margin-bottom:12px"><h1>โครงการ</h1><span class="spacer"></span><a class="btn ghost" href="${PAGE_MODE==='learner'?'#':'index.html'}">หน้าผู้เรียน ↗</a><a class="btn" href="#new">+ สร้างโครงการ</a></div>
+    <div class="row" style="margin-bottom:12px"><h1>โครงการ</h1><span class="spacer"></span><a class="btn ghost" href="${PAGE_MODE==='learner'?'#':'index.html'}">หน้าผู้เรียน ↗</a><a class="btn" href="#write-new">📝 เขียนโครงการใหม่</a></div>
     <div style="margin-bottom:10px" id="fyBox"></div>
     <div id="ptBox" style="margin-bottom:14px"></div>
     <div class="grid g4" id="sum" style="margin-bottom:16px"></div>
@@ -1557,7 +1561,7 @@ async function renderHome(){
       ${rows.map((p,i)=>`${!ty&&(i===0||rows[i-1]._pt!==p._pt)?`<tr class="ptsec"><td colspan="6">${esc(ptName(p._pt))} <span class="muted small">(${rows.filter(r=>r._pt===p._pt).length} โครงการ)</span></td></tr>`:''}<tr class="link ${isExpired({closeAt:closeAtOf(p)})?'expired':''}" data-id="${esc(p.id)}"><td><b>${esc(p.name)}</b><div class="muted small">${esc(p.location||'')}</div></td>
         <td class="small">${esc(p.fiscalYear||'')}</td><td class="small">${esc(thDate(p.startDate))}</td><td class="small">${esc(p.responsible||p.ownerName||'')}</td>
         <td class="num">${money(p.budgetPlanned)}</td><td class="c small">${isExpired({closeAt:closeAtOf(p)})?(p.closeOverride!=null?'<span class="pill gray">ปิดรับแล้ว</span>':'<span class="pill gray">ปิดรับอัตโนมัติ</span>'):[p.test?.preOpen&&'ก่อน',p.test?.postOpen&&'หลัง',p.surveyOpen!==false&&'ประเมิน'].filter(Boolean).map(x=>`<span class="pill">${x}</span>`).join(' ')||'<span class="pill off">ปิด</span>'}</td></tr>`).join('')}
-      </tbody></table>` : `<div class="empty">ยังไม่มีโครงการ${q||fy||mine?'ที่ตรงกับเงื่อนไข':''}<br><br><a class="btn" href="#new">+ สร้างโครงการ</a></div>`;
+      </tbody></table>` : `<div class="empty">ยังไม่มีโครงการ${q||fy||mine?'ที่ตรงกับเงื่อนไข':''}<br><br><a class="btn" href="#write-new">📝 เขียนโครงการใหม่</a></div>`;
     $$('#list tr.link').forEach(tr=>tr.onclick=()=>location.hash='p-'+tr.dataset.id);
   };
   $('#q').oninput=draw; $('#mine').onchange=draw;
