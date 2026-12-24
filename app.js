@@ -16,7 +16,7 @@ const AGES = ['ต่ำกว่า 15 ปี','16 - 39 ปี','40 - 59 ปี
 const EDU_LEVELS = ['ประถมศึกษา','มัธยมศึกษาตอนต้น','มัธยมศึกษาตอนปลาย'];
 const PREFIXES = ['นาย','นาง','นางสาว'];
 const PREFIX_GENDER = {'นาย':'ชาย','นาง':'หญิง','นางสาว':'หญิง'};
-const STAFF_POS = ['ผู้บริหาร','ครู','ครู ศกร.ตำบล','ครูอาสาสมัครฯ / ครู ศศช.','บรรณารักษ์','เจ้าหน้าที่ / บุคลากรอื่น'];
+const STAFF_POS = ['ผู้บริหาร','ครู','ครู ศกร.ตำบล','ครูอาสาสมัครฯ / ครู ศศช.','ครู ศรช.','บรรณารักษ์','เจ้าหน้าที่ / บุคลากรอื่น'];
 const DEFAULT_ADMIN_NAMES = ['วนศาสตร์'];
 const DEFAULT_CLASSES = [
   ['ศกร.ระดับตำบลตับเต่า','ประสิทธิ วิชัย'],['ศกร.ระดับตำบลหงาว','เด่นนภา นิทะโน'],['ศกร.ระดับตำบลเวียง','รัชฎาภรณ์ สุริยนต์'],
@@ -57,6 +57,37 @@ const DEFAULT_ITEMS = `# ด้านเนื้อหา
 # ด้านการนำความรู้ไปใช้
 สามารถนำความรู้ไปใช้ในชีวิตประจำวันได้
 สามารถนำความรู้ไปต่อยอดอาชีพหรือสร้างรายได้ได้`;
+// แบบประเมินความพึงพอใจมาตรฐาน สำหรับ "โครงการ การเรียนรู้เพื่อพัฒนาตนเอง" ทุกโครงการ
+const SELF_ITEMS = `# ด้านเนื้อหา
+เนื้อหาตรงตามความต้องการ
+เนื้อหาเพียงพอต่อความต้องการ
+เนื้อหาปัจจุบันทันสมัย
+เนื้อหามีประโยชน์ต่อการนำไปใช้ในการพัฒนาคุณภาพชีวิต
+# ด้านกระบวนการจัดกิจกรรมการอบรม
+การเตรียมความพร้อมก่อนอบรม
+การออกแบบกิจกรรมเหมาะสมกับวัตถุประสงค์
+การจัดกิจกรรมเหมาะสมกับเวลา
+การจัดกิจกรรมเหมาะสมกับกลุ่มเป้าหมาย
+วิธีการวัดผล/ประเมินผลเหมาะสมกับวัตถุประสงค์
+# ด้านวิทยากร
+วิทยากรสามารถถ่ายทอดความรู้ ประสบการณ์ได้อย่างเหมาะสม
+วิทยากรมีการใช้สื่ออย่างเหมาะสม
+วิทยากรเปิดโอกาสให้มีส่วนร่วมและซักถาม
+# ด้านการอำนวยความสะดวก
+สถานที่ วัสดุ อุปกรณ์และสิ่งอำนวยความสะดวก
+การสื่อสาร การสร้างบรรยากาศเพื่อให้เกิดการเรียนรู้
+การบริการ การช่วยเหลือและการแก้ปัญหา
+อาหาร/อาหารว่างและเครื่องดื่ม
+# ด้านการสื่อการเรียนรู้/นวัตกรรมการเรียนรู้
+สื่อการเรียนรู้มีความสอดคล้องกับหลักสูตร
+สื่อมีความน่าสนใจและกระตุ้นการเรียนรู้
+สื่อช่วยให้เข้าใจเนื้อหาได้ดีขึ้น
+# ระบบแนะแนวการเรียนการประกอบอาชีพที่สร้างโอกาสในการเรียนรู้
+การสร้างโอกาสการเรียนรู้ให้รู้จักและเข้าใจตนเอง
+การได้รับคำแนะนำ แนะแนว ช่วยเหลือระหว่างร่วมโครงการอย่างเหมาะสม
+การได้รับคำแนะนำ แนะแนว นำไปสู่การช่วยเหลือ การป้องกันและแก้ไขปัญหา ให้บรรลุตามเป้าหมาย`;
+const itemsFor=pt=>pt==='self'?SELF_ITEMS:DEFAULT_ITEMS;
+const isSelfItems=items=>itemsToText(items)===SELF_ITEMS;
 const TEST_SAMPLE = `1. ข้อใดคือคำถามตัวอย่าง
 ก. ตัวเลือกที่ 1
 *ข. ตัวเลือกที่ถูก (ใส่ * หน้าข้อที่ถูก)
@@ -1524,8 +1555,14 @@ async function renderHome(){
   const propT=new Map(props.map(x=>[x.id,x.ptype])); ps.forEach(p=>{ p._pt=projPtype(p,propT); });
   // ซ่อม: โครงการที่ยังไม่ได้บันทึกประเภท (สร้างก่อนมีระบบประเภท) → บันทึกประเภทจากโครงการที่เขียน และปรับการแสดงหน้าผู้เรียนให้ตรงประเภท
   if(isAdmin()){ const want=t=>t==='quality'||t==='staff'; const fix=ps.filter(p=>(p.proposalId && !p.ptype && p._pt!=='quality') || (p.ptype && p.ptype!=='subsidy' && (p.showLearner!==false)!==want(p.ptype)));
-    if(fix.length){ (async()=>{ let n=0; for(const p of fix){ try{ const {_pt,...d}=p; d.ptype=_pt; d.showLearner=want(_pt); await S.store.saveProject(d); n++; }catch(e){ console.warn(e); } }
-      if(n) toast(`ปรับการแสดงผลหน้าผู้เรียนตามประเภทโครงการแล้ว ${n} โครงการ`); })(); } }
+    const selfFix=ps.filter(p=>p._pt==='self' && !isSelfItems(p.items));
+    const ids=new Set([...fix,...selfFix].map(p=>p.id));
+    if(ids.size){ (async()=>{ let a=0,b=0; for(const p of ps.filter(x=>ids.has(x.id))){ try{ const {_pt,...d}=p; let ch=false;
+        if(fix.includes(p)){ d.ptype=_pt; d.showLearner=want(_pt); ch=true; a++; }
+        if(selfFix.includes(p) && !(await S.store.listResponses(p.id)).length){ d.items=parseItems(SELF_ITEMS); ch=true; b++; }
+        if(ch) await S.store.saveProject(d); }catch(e){ console.warn(e); } }
+      if(a) toast(`ปรับการแสดงผลหน้าผู้เรียนตามประเภทโครงการแล้ว ${a} โครงการ`);
+      if(b) setTimeout(()=>toast(`ใช้แบบประเมินความพึงพอใจมาตรฐาน (พัฒนาตนเอง) กับ ${b} โครงการที่ยังไม่มีผู้ตอบแล้ว`),a?2500:0); })(); } }
   const years=yearList(yrs, ps);
   if(S.fy==null) S.fy = years.includes(String(currentFY())) ? String(currentFY()) : '';
   app.innerHTML=`
@@ -1592,7 +1629,7 @@ async function renderEdit(id){
     if(!String(p.targetQual||'').trim() && String(pr?.outcText||'').trim()){ p.targetQual=pr.outcText; fromProp=true; } }catch(e){} }
   const years=yearList(await S.store.getYears(), await S.store.listProjects());
   const pre=S.prefill; S.prefill=null;
-  p = p || pre && {...pre, items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
+  p = p || pre && {...pre, items:parseItems(itemsFor(pre.ptype)), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
     owner:S.user.email, ownerName:S.user.name, test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60}} || { fiscalYear:S.fy||(years.includes(String(currentFY()))?String(currentFY()):years[0]), items:parseItems(DEFAULT_ITEMS), surveyOpen:true, targetQualPct:80, budgetSource:'งบดำเนินงาน', actualQty:'',
     responsible:[S.user.prefix,S.user.name,' ',S.user.surname].join('').trim(), responsiblePos:S.user.position||'',
     owner:S.user.email, ownerName:S.user.name, test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60} };
@@ -1652,7 +1689,10 @@ async function renderEdit(id){
     <p class="muted small">แบบทดสอบก่อนเรียน-หลังเรียน ตั้งค่าได้ที่หน้าโครงการหลังบันทึก</p>
     <div class="row end"><a class="btn ghost" href="${id?'#p-'+esc(id):'#home'}">ยกเลิก</a><button class="btn" id="saveBtn">บันทึกโครงการ</button></div>
     </form>`;
-  $('#resetItems').onclick=()=>{ $('[name=items]').value=DEFAULT_ITEMS; $('#copyNote').textContent=''; };
+  $('#resetItems').onclick=()=>{ $('[name=items]').value=itemsFor($('[name=ptype]')?.value||p?.ptype); $('#copyNote').textContent=''; };
+  // เปลี่ยนประเภทเป็น "พัฒนาตนเอง" → ใช้แบบประเมินมาตรฐานของประเภทนี้ (เฉพาะเมื่อยังไม่มีผู้ตอบ)
+  if($('[name=ptype]')) $('[name=ptype]').addEventListener('change',e=>{ if(hasResp) return; const ta=$('[name=items]'); const cur=ta.value.trim();
+    if(e.target.value==='self' || cur===SELF_ITEMS || cur===DEFAULT_ITEMS){ ta.value=itemsFor(e.target.value); $('#copyNote').textContent=e.target.value==='self'?'ใช้แบบประเมินมาตรฐานของโครงการพัฒนาตนเองแล้ว':''; } });
   $('#copyItems').onclick=async()=>{
     const src=await pickSurveySource(id);
     if(!src) return;

@@ -354,7 +354,9 @@ async function wrSyncProject(P){
   const ifEmpty={rationale:P.rationale||'',objectives:P.objectives||'',targetQual:P.outcText||'',method:(P.acts||[]).map(a=>a.name).filter(Boolean).join('\n'),budgetPlanned:String(wrTotal(P)||'')};
   // เชื่อมกับโครงการเดิมที่มีข้อมูลจริงอยู่แล้ว → เติมเฉพาะช่องที่ว่าง ไม่ทับวันที่/สถานที่/ชื่อที่บันทึกไว้
   if(pr){ if(P.linkExisting) Object.assign(ifEmpty,fields); else Object.assign(pr,fields); Object.assign(pr,always); for(const [k,v] of Object.entries(ifEmpty)) if(!pr[k]&&v) pr[k]=v; }
-  else pr={...fields,...always,...ifEmpty,items:parseItems(DEFAULT_ITEMS),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
+  // โครงการพัฒนาตนเอง: ใช้แบบประเมินมาตรฐานชุดเดียวกันทุกโครงการ (ถ้ายังไม่มีผู้ตอบ)
+  if(pr && pr.id && P.ptype==='self' && !isSelfItems(pr.items)){ try{ if(!(await S.store.listResponses(pr.id)).length) pr.items=parseItems(SELF_ITEMS); }catch(e){} }
+  else pr={...fields,...always,...ifEmpty,items:parseItems(itemsFor(P.ptype)),surveyOpen:true,targetQualPct:80,budgetSource:'งบดำเนินงาน',actualQty:'',
     owner:P.owner||S.user.email,ownerName:P.ownerName||S.user.name,test:{questions:[],preOpen:true,postOpen:false,showScore:true,passPct:60}};
   return S.store.saveProject(pr);
 }
