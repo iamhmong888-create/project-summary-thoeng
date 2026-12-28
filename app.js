@@ -165,6 +165,7 @@ function bahtText(n){
   return (ip==='0' ? 'ศูนย์' : read(ip)) + 'บาท' + (sp==='00' ? 'ถ้วน' : read(sp)+'สตางค์');
 }
 
+const JUNK_COMMENT=/^(?:[-–—_.,\s0๐o]+|ไม่มี(?:ค่ะ|คะ|ครับ|นะคะ|จ้า)?|ไม่มีข้อเสนอแนะ|none|no|nothing|n\/?a|ok|.)$/i;
 function parseItems(text){
   return lines(text).map(l => l.startsWith('#') ? {t:'h',text:l.replace(/^#+\s*/,'')} : {t:'q',text:l.replace(/^[-•\d.)\s]+/,'')||l});
 }
@@ -807,7 +808,9 @@ function computeStats(p, resps){
   const actual = p.actualQty!=='' && p.actualQty!=null ? num(p.actualQty) : n;
   return { n, rows, overall, pctGood:pct(good,perPerson.length), actual,
     gender:dist('gender',GENDERS), age:dist('age',AGES), level:dist('level',EDU_LEVELS), room:dist('room',[]),
-    comments:resps.map(r=>(r.comment||'').trim()).filter(Boolean) };
+    // ข้อเสนอแนะ: ถ้าผู้ดูแลแก้ไขไว้ ใช้ฉบับที่แก้ ไม่เช่นนั้นตัดคำตอบที่ไม่มีความหมาย เช่น 0, -, ไม่มี
+    comments:(typeof p.commentsEdit==='string')?lines(p.commentsEdit):resps.map(r=>(r.comment||'').trim()).filter(c=>c && !JUNK_COMMENT.test(c)),
+    rawComments:resps.map(r=>(r.comment||'').trim()).filter(c=>c && !JUNK_COMMENT.test(c)) };
 }
 /* จับคู่ก่อน-หลังเรียนด้วยรหัสนักศึกษา (ถ้าเป็นตัวเลขอย่างน้อย 5 หลัก) ไม่เช่นนั้นใช้ชื่อ
    ป้องกันกรณีหลายคนกรอกรหัสเดียวกัน เช่น "0" หรือ "-" แล้วถูกนับรวมเป็นคนเดียว */
@@ -1921,7 +1924,12 @@ async function renderProject(id, keep=false){
     ${st.n?`<div class="card"><h2>ข้อมูลทั่วไปของผู้ตอบแบบประเมิน</h2><div class="grid g2" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
       ${distTable('เพศ',st.gender,st.n)}${distTable('อายุ',st.age,st.n)}${p.ptype==='staff'?distTable('ตำแหน่ง',st.level,st.n):distTable('ระดับชั้น',st.level,st.n)+distTable('ห้องเรียน',st.room,st.n)}</div></div>`:''}
 
-    ${st.comments.length?`<div class="card"><h2>ข้อเสนอแนะจากผู้ตอบ (${st.comments.length})</h2><ul style="margin:0">${st.comments.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
+    ${st.comments.length||ce?`<div class="card"><div class="row" style="align-items:center"><h2 style="margin:0">ข้อเสนอแนะจากผู้ตอบ (${st.comments.length})</h2><span class="spacer"></span>${ce?`<button class="btn ghost sm" id="editCm">✏️ แก้ไขข้อเสนอแนะ</button>`:''}</div>
+      ${typeof p.commentsEdit==='string'?'<div class="muted small" style="margin:4px 0">ใช้ข้อความที่แก้ไขแล้ว (ใช้ในรายงานสรุปผลด้วย)</div>':''}
+      <div id="cmView">${st.comments.length?`<ul style="margin:6px 0 0">${st.comments.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'<div class="muted">- ไม่มี -</div>'}</div>
+      <div id="cmEdit" style="display:none;margin-top:8px"><label>ข้อเสนอแนะ <span class="hint">(1 บรรทัด = 1 ข้อ · ลบบรรทัดที่ไม่ต้องการ แก้ถ้อยคำได้)</span></label>
+        <textarea id="cmTa" rows="8">${esc(st.comments.join('\n'))}</textarea>
+        <div class="row end" style="margin-top:6px"><button class="btn ghost sm" id="cmReset">คืนค่าตามที่ผู้ตอบเขียน</button><button class="btn ghost sm" id="cmCancel">ยกเลิก</button><button class="btn sm" id="cmSave">บันทึก</button></div></div></div>`:''}
 
     <div class="card">
       <div class="row"><h2 style="margin:0">ภาพกิจกรรม (${photos.length})</h2><span class="spacer"></span>
@@ -1965,6 +1973,10 @@ async function renderProject(id, keep=false){
     else { if(!nQ){ toast('ยังไม่มีข้อสอบ — กด "สร้างแบบทดสอบ" ก่อน'); return; } p.test={...T,[k+'Open']:!T[k+'Open']}; }
     await S.store.saveProject(p); renderProject(id,true);
   });
+  if($('#editCm')){ const show=e=>{ $('#cmEdit').style.display=e?'':'none'; $('#cmView').style.display=e?'none':''; $('#editCm').style.display=e?'none':''; };
+    $('#editCm').onclick=()=>show(true); $('#cmCancel').onclick=()=>show(false);
+    $('#cmSave').onclick=async()=>{ p.commentsEdit=$('#cmTa').value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n'); await S.store.saveProject(p); toast('บันทึกข้อเสนอแนะแล้ว'); renderProject(id,true); };
+    $('#cmReset').onclick=async()=>{ if(!await ask('คืนข้อเสนอแนะเป็นข้อความที่ผู้ตอบเขียน (ไม่รวมคำตอบอย่าง 0 หรือ -) ?','คืนค่า')) return; p.commentsEdit=null; await S.store.saveProject(p); toast('คืนค่าแล้ว'); renderProject(id,true); }; }
   const setClose=async(v,msg)=>{ p.closeOverride=v; await S.store.saveProject(p); toast(msg); renderProject(id,true); };
   if($('#reopenP')) $('#reopenP').onclick=()=>{ const n=+$('#reopenDays').value||7; const t=new Date(); t.setHours(23,59,59,0); setClose(t.getTime()+n*86400000,`เปิดโครงการให้ผู้เรียนต่ออีก ${n} วันแล้ว`); };
   if($('#closeP')) $('#closeP').onclick=async()=>{ if(await ask('ปิดรับแบบทดสอบและแบบประเมินจากผู้เรียนทันที?','ปิดโครงการ')) setClose(Date.now()-1000,'ปิดโครงการแล้ว'); };
